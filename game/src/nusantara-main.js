@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { ThreeGeoPlay } from 'lm-three-geo-play';
 import { createLandmarks } from './nusantara-landmarks.js';
+import { createPois } from './nusantara-pois.js';
 
 // Pusat percobaan (titik awal pemain = pusat dunia, x=0, z=0).
 const ORIGIN = { lat: -6.1877, lon: 106.823 };
@@ -62,6 +63,13 @@ geo.start();
 
 // Landmark Jakarta (Monas, Bundaran HI, Istana Merdeka, Istiqlal, Katedral, Gambir) di koordinat aslinya.
 const landmarks = createLandmarks(scene, geo);
+
+// Tempat nyata Jakarta (Alfamart, Indomaret, SPBU, halte, lampu lalu lintas, dll) dari data OSM hasil GitHub Actions.
+let pois = null;
+let poiNote = 'Memuat data tempat…';
+createPois(scene, geo, { url: `${import.meta.env.BASE_URL}data/jakarta-pois.json` })
+  .then((p) => { pois = p; poiNote = `${p.stats.total} tempat nyata (OSM)`; })
+  .catch((e) => { poiNote = 'Data tempat belum tersedia'; console.warn('[nusantara] POI:', e.message); });
 
 // --- Kamera orbit (seret untuk memutar, roda untuk zoom) ---
 let yaw = 0;
@@ -145,6 +153,7 @@ runBtn.addEventListener('pointercancel', () => { runHeld = false; });
 const PROBES = [[0, 0], [RADIUS, 0], [-RADIUS, 0], [0, RADIUS], [0, -RADIUS]];
 function blocked(x, z) {
   if (landmarks.blocks(x, z, RADIUS)) return true;
+  if (pois && pois.blocks(x, z, RADIUS)) return true;
   for (const [ox, oz] of PROBES) {
     if (geo.getHeightAt(x + ox, z + oz, BODY_TOP) > 0.5) return true;
   }
@@ -203,6 +212,7 @@ function frame() {
   camera.lookAt(camTarget);
 
   landmarks.update(player.position.x, player.position.z);
+  if (pois) pois.update(player.position.x, player.position.z, dt, clock.elapsedTime);
   geo.onFrameUpdate();
   renderer.render(scene, camera);
 
@@ -210,7 +220,7 @@ function frame() {
   if (statusTimer > 0.5) {
     statusTimer = 0;
     const s = geo.getTileStats();
-    statusEl.textContent = s.loading > 0 ? `Memuat peta… ${s.ready}/${s.total} kotak` : 'Peta siap';
+    statusEl.textContent = `${s.loading > 0 ? `Memuat peta… ${s.ready}/${s.total} kotak` : 'Peta siap'} · ${poiNote}`;
     if (s.ready > 0 && loadingEl) loadingEl.hidden = true;
   }
 }
