@@ -77,6 +77,12 @@ const geo = new ThreeGeoPlay(scene, camera, renderer, {
   zoomLevel: 14,
   renderDistance: desktopView ? 5 : 3,
   unitsPerMeter: 1, // 1 satuan dunia = 1 meter
+  // Library menggambar "lantai tak terlihat" (bidang kedalaman) selebar (2·renderDistance+1) tile,
+  // ±7 km di HP, hanya dari 2 segitiga. Kedalamannya dibulatkan GPU HP dengan galat lebih besar dari
+  // offset yang disediakan library, sehingga lapisan jalan/rumput gagal uji kedalaman beberapa frame
+  // dan hanya lapisan dasar abu-abu yang terlihat (tanah "berkedip" saat berjalan).
+  // Kita tidak butuh lantai itu: tidak ada yang berada di bawah tanah, dan latar langit memakai scene.background.
+  occludeBelowGround: false,
 });
 const mapStyle = geo.getMapStyle();
 mapStyle.backgroundLayer.material.color.setHex(0x858984);
