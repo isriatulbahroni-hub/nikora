@@ -1,0 +1,216 @@
+// Nusantara: dunia peta nyata (OpenStreetMap) untuk NIKORA. Langkah 1: area percobaan Sarinah–Thamrin.
+// Peta: lm-three-geo-play (MIT). Belum ada multiplayer, cuaca nyata, atau ruang acara di sini.
+import * as THREE from 'three';
+import { ThreeGeoPlay } from 'lm-three-geo-play';
+
+// Pusat percobaan (titik awal pemain = pusat dunia, x=0, z=0).
+const ORIGIN = { lat: -6.1877, lon: 106.823 };
+const TILE_URL = 'https://tiles.openfreemap.org/planet';
+const WALK = 5; // m/detik
+const RUN = 11; // m/detik
+const RADIUS = 0.45; // jari-jari tubuh pemain untuk tabrakan (m)
+const BODY_TOP = 2; // parts bangunan yang dasarnya di atas ini bisa dilewati di bawahnya
+
+const rootEl = document.getElementById('nusantara-root');
+const statusEl = document.getElementById('status');
+const loadingEl = document.getElementById('loading');
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9ec5e8);
+scene.fog = new THREE.Fog(0x9ec5e8, 600, 2200);
+
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 1, 20000);
+const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+rootEl.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xffffff, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+sun.position.set(200, 400, 150);
+scene.add(sun);
+
+// Pemain: avatar sederhana (pengganti sementara; avatar NIKORA menyusul).
+const player = new THREE.Group();
+const body = new THREE.Mesh(
+  new THREE.CapsuleGeometry(0.35, 0.9, 4, 12),
+  new THREE.MeshLambertMaterial({ color: 0xc9a24b }),
+);
+body.position.y = 0.8;
+const head = new THREE.Mesh(
+  new THREE.SphereGeometry(0.25, 16, 12),
+  new THREE.MeshLambertMaterial({ color: 0xf1d3b0 }),
+);
+head.position.y = 1.6;
+player.add(body, head);
+scene.add(player);
+
+const geo = new ThreeGeoPlay(scene, camera, renderer, {
+  tileUrl: TILE_URL,
+  originLatLon: ORIGIN,
+  zoomLevel: 14,
+  renderDistance: 3, // hemat untuk HP; naikkan di laptop
+  unitsPerMeter: 1, // 1 satuan dunia = 1 meter
+});
+geo.setFollowTarget(player);
+geo.addEventListener('sourceerror', (e) => {
+  statusEl.textContent = e.willRetry ? 'Peta gagal dimuat, mencoba lagi…' : 'Peta gagal dimuat (cek koneksi).';
+});
+addEventListener('online', () => geo.retryDownloads());
+geo.start();
+
+// --- Kamera orbit (seret untuk memutar, roda untuk zoom) ---
+let yaw = 0;
+let pitch = 0.45;
+let dist = 16;
+let dragId = null;
+let lastX = 0;
+let lastY = 0;
+const canvas = renderer.domElement;
+canvas.addEventListener('pointerdown', (e) => {
+  if (dragId !== null) return;
+  dragId = e.pointerId;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== dragId) return;
+  yaw -= (e.clientX - lastX) * 0.006;
+  pitch = THREE.MathUtils.clamp(pitch + (e.clientY - lastY) * 0.005, 0.05, 1.4);
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+const endDrag = (e) => { if (e.pointerId === dragId) dragId = null; };
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('wheel', (e) => {
+  dist = THREE.MathUtils.clamp(dist * (1 + Math.sign(e.deltaY) * 0.08), 4, 60);
+}, { passive: true });
+
+// --- Masukan: keyboard + joystick layar ---
+const keys = new Set();
+addEventListener('keydown', (e) => keys.add(e.code));
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+
+const stick = document.getElementById('stick');
+const knob = document.getElementById('knob');
+const runBtn = document.getElementById('run');
+let stickId = null;
+let jx = 0; // kanan +
+let jy = 0; // maju +
+let runHeld = false;
+function setStick(e) {
+  const r = stick.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  let dx = e.clientX - cx;
+  let dy = e.clientY - cy;
+  const max = r.width / 2;
+  const len = Math.hypot(dx, dy);
+  if (len > max) { dx = (dx / len) * max; dy = (dy / len) * max; }
+  jx = dx / max;
+  jy = -dy / max;
+  knob.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+stick.addEventListener('pointerdown', (e) => {
+  stickId = e.pointerId;
+  stick.setPointerCapture(e.pointerId);
+  setStick(e);
+  e.stopPropagation();
+});
+stick.addEventListener('pointermove', (e) => { if (e.pointerId === stickId) setStick(e); });
+const endStick = (e) => {
+  if (e.pointerId !== stickId) return;
+  stickId = null;
+  jx = 0;
+  jy = 0;
+  knob.style.transform = '';
+};
+stick.addEventListener('pointerup', endStick);
+stick.addEventListener('pointercancel', endStick);
+runBtn.addEventListener('pointerdown', (e) => { runHeld = true; runBtn.setPointerCapture(e.pointerId); e.stopPropagation(); });
+runBtn.addEventListener('pointerup', () => { runHeld = false; });
+runBtn.addEventListener('pointercancel', () => { runHeld = false; });
+
+// --- Gerak dengan tabrakan bangunan ---
+// getHeightAt = puncak bangunan di titik itu (0 di tanah terbuka / tile belum termuat).
+// Titik dianggap tembok kalau ada bagian bangunan yang tingginya > 0,5 m di bawah BODY_TOP.
+const PROBES = [[0, 0], [RADIUS, 0], [-RADIUS, 0], [0, RADIUS], [0, -RADIUS]];
+function blocked(x, z) {
+  for (const [ox, oz] of PROBES) {
+    if (geo.getHeightAt(x + ox, z + oz, BODY_TOP) > 0.5) return true;
+  }
+  return false;
+}
+function tryMove(dx, dz) {
+  const nx = player.position.x + dx;
+  const nz = player.position.z + dz;
+  if (!blocked(nx, nz)) { player.position.x = nx; player.position.z = nz; return; }
+  // geser menyusuri tembok: coba satu sumbu saja
+  if (dx !== 0 && !blocked(player.position.x + dx, player.position.z)) player.position.x += dx;
+  else if (dz !== 0 && !blocked(player.position.x, player.position.z + dz)) player.position.z += dz;
+}
+
+const clock = new THREE.Clock();
+let facing = 0;
+let statusTimer = 0;
+const camTarget = new THREE.Vector3();
+
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.1);
+
+  let fwd = jy;
+  let right = jx;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) fwd += 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) fwd -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) right += 1;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) right -= 1;
+  const mag = Math.hypot(fwd, right);
+  if (mag > 0.05) {
+    const n = Math.min(mag, 1) / mag;
+    fwd *= n;
+    right *= n;
+    // arah maju = dari kamera menuju pemain
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    const rx = Math.cos(yaw);
+    const rz = -Math.sin(yaw);
+    const mx = fx * fwd + rx * right;
+    const mz = fz * fwd + rz * right;
+    const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') || runHeld ? RUN : WALK;
+    tryMove(mx * speed * dt, mz * speed * dt);
+    facing = Math.atan2(mx, mz);
+  }
+  // putar badan perlahan ke arah jalan
+  let d = facing - player.rotation.y;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  player.rotation.y += d * Math.min(1, dt * 12);
+
+  camTarget.set(player.position.x, player.position.y + 1.4, player.position.z);
+  camera.position.set(
+    camTarget.x + Math.sin(yaw) * Math.cos(pitch) * dist,
+    camTarget.y + Math.sin(pitch) * dist,
+    camTarget.z + Math.cos(yaw) * Math.cos(pitch) * dist,
+  );
+  camera.lookAt(camTarget);
+
+  geo.onFrameUpdate();
+  renderer.render(scene, camera);
+
+  statusTimer += dt;
+  if (statusTimer > 0.5) {
+    statusTimer = 0;
+    const s = geo.getTileStats();
+    statusEl.textContent = s.loading > 0 ? `Memuat peta… ${s.ready}/${s.total} kotak` : 'Peta siap';
+    if (s.ready > 0 && loadingEl) loadingEl.hidden = true;
+  }
+}
+renderer.setAnimationLoop(frame);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
