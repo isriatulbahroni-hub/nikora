@@ -7,6 +7,7 @@ import { GATE_S, ROAD, SEGMENTS, UTURN, bridgeAt, clamp, eventsOf, frameAt, near
 import { CARRIAGE_HALF, HIGHWAY_HALF, LANES_PER_DIRECTION, LANE_WIDTH, MEDIAN_WIDTH, SHOULDER_WIDTH } from './highway.js';
 import { VENUES } from './venues.js';
 import { lampThreshold, paintLamps, warmScale } from './night-lamps.js';
+import { makeAsphaltMaterial } from './road-surface.js';
 
 export const CHUNK = 96; // sisi potongan medan (m)
 export const RES = 24; // sel per sisi potongan (4 m)
@@ -102,6 +103,9 @@ function sign(parent, tex, fallback, w, h, x, y, z, ry) {
 
 // Aspal sama dengan jalan raya hotel (highway-world.js): lajur 0x2a2c31, bahu 0x3b3d43, garis tepi putih. Median dan marka lajur digambar
 // per potongan jalan (buildRoad) supaya bisa dibuka di tempat putar balik.
+// Tiga jalur pertama (bahu, lajur, bahu) memakai aspal bertekstur (kerikil, tambalan, retakan, noda oli) seperti jalan Jakarta dan jalan raya
+// hotel; dua garis tepi putih (ASPHALT_STRIPS ke atas) tetap rata supaya tidak ikut gelap oleh tekstur aspal.
+const ASPHALT_STRIPS = 3;
 const STRIPS = [ // [lateral kiri-, lateral kiri+, warna, tinggi]
   [-HALF, -CARR, 0x3b3d43, 0.028],
   [-CARR, CARR, 0x2a2c31, 0.03],
@@ -111,14 +115,23 @@ const STRIPS = [ // [lateral kiri-, lateral kiri+, warna, tinggi]
 ];
 
 /** Pembangun dunia perjalanan untuk satu rute. */
-export function createJourneyWorld(j, { shadows = true } = {}) {
+export function createJourneyWorld(j, { shadows = true, anisotropy = 8 } = {}) {
   const group = new THREE.Group();
   const terrain = new Map();
   const roads = new Map();
   const signMats = new Map();
+  // aspal bertekstur dunia: warna dasar putih, jadi warna lajur dan bahu tetap dari vertex color (sama dengan jalan raya hotel)
+  const asphalt = makeAsphaltMaterial({ color: 0xffffff, anisotropy });
+  asphalt.material.vertexColors = true;
+  asphalt.material.roughness = 1;
+  asphalt.material.polygonOffset = true;
+  asphalt.material.polygonOffsetFactor = -2;
+  asphalt.material.polygonOffsetUnits = -2;
+  asphalt.material.needsUpdate = true;
   const mats = {
     ground: std(0xffffff, { vertexColors: true, roughness: 0.96 }),
-    road: std(0xffffff, { vertexColors: true, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    road: asphalt.material,
+    roadLine: std(0xffffff, { vertexColors: true, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
     plain: std(0xffffff),
     trunk: std(0x6b4a2c),
     crown: std(0xffffff),
@@ -281,10 +294,14 @@ export function createJourneyWorld(j, { shadows = true } = {}) {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setIndex(idx);
+    // grup 0 = aspal bertekstur (bahu, lajur, bahu); grup 1 = garis tepi putih (rata)
+    const perStrip = (cnt - 1) * 6;
+    geo.addGroup(0, perStrip * ASPHALT_STRIPS, 0);
+    geo.addGroup(perStrip * ASPHALT_STRIPS, perStrip * (STRIPS.length - ASPHALT_STRIPS), 1);
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
     const g = new THREE.Group();
-    const road = new THREE.Mesh(geo, mats.road);
+    const road = new THREE.Mesh(geo, [mats.road, mats.roadLine]);
     road.receiveShadow = shadows;
     g.add(road);
 
@@ -625,6 +642,9 @@ export function createJourneyWorld(j, { shadows = true } = {}) {
       lamps.clear();
       for (const m of signMats.values()) { m.map?.dispose?.(); m.dispose(); }
       signMats.clear();
+      asphalt.material.dispose();
+      asphalt.textures.forEach((t) => t.dispose());
+      mats.roadLine.dispose();
     },
   };
 }
