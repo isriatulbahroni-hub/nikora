@@ -1,6 +1,7 @@
 // Jalan Raya NIKORA (THREE): lingkar hotel, empat lengan, gerbang, dan portal rambu. Geometri dari highway.js.
 // Semua digambar dengan InstancedMesh (beberapa draw call saja) supaya tetap ringan di HP.
 import * as THREE from 'three';
+import { makeAsphaltMaterial } from './road-surface.js';
 import {
   CARRIAGE_HALF, GATES, HIGHWAY_HALF, HIGHWAY_SEGMENTS, HUB, LANES_PER_DIRECTION, LANE_WIDTH, MEDIAN_WIDTH, RING, SHOULDER_WIDTH, leftOf,
 } from './highway.js';
@@ -65,12 +66,15 @@ function boardTexture(title, sub, { bg, fg, edge, w = 768, h = 240 }) {
 
 const km = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`);
 
-export function buildHighway(parent) {
+export function buildHighway(parent, { anisotropy = 8 } = {}) {
   const root = new THREE.Group();
   root.name = 'nikora-highway';
   parent.add(root);
+  // aspal bertekstur dunia (kerikil, tambalan, retakan, noda oli); warna dasar sama dengan sebelumnya supaya suasana malam tidak berubah
+  const asphaltMain = makeAsphaltMaterial({ color: 0x2a2c31, anisotropy });
+  const asphaltShoulder = makeAsphaltMaterial({ color: 0x3b3d43, anisotropy, seed: 11 });
   const M = {
-    asphalt: std(0x2a2c31, { roughness: 0.95 }), shoulder: std(0x3b3d43, { roughness: 0.95 }), curb: std(0xcfcfc8), soil: std(0x4d7d3b),
+    asphalt: asphaltMain.material, shoulder: asphaltShoulder.material, curb: std(0xcfcfc8), soil: std(0x4d7d3b),
     white: std(0xf2f0e4, { roughness: 0.7 }), yellow: std(0xe6b422, { roughness: 0.7 }), dark: std(0x1a1b1f), gold: std(GOLD, { roughness: 0.35, metalness: 0.75 }),
     glow: new THREE.MeshBasicMaterial({ color: 0xfff0c8 }), eye: new THREE.MeshBasicMaterial({ color: 0xfff7d6 }), trunk: std(0x6b4a2f), leaf: std(0x2f6f3a),
   };
@@ -185,5 +189,12 @@ export function buildHighway(parent) {
   }
   instanced(root, frames, M.gold, { cast: true });
   root.add(boards);
-  return { root, dispose: () => { parent.remove(root); } };
+  return {
+    root,
+    asphalt: asphaltMain.material,
+    dispose: () => {
+      parent.remove(root);
+      for (const a of [asphaltMain, asphaltShoulder]) { a.material.dispose(); a.textures.forEach((t) => t.dispose()); }
+    },
+  };
 }
