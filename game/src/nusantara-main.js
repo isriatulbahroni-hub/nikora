@@ -2,6 +2,7 @@
 // Peta: lm-three-geo-play (MIT). Belum ada multiplayer, cuaca nyata, atau ruang acara di sini.
 import * as THREE from 'three';
 import { ThreeGeoPlay } from 'lm-three-geo-play';
+import { createLandmarks } from './nusantara-landmarks.js';
 
 // Pusat percobaan (titik awal pemain = pusat dunia, x=0, z=0).
 const ORIGIN = { lat: -6.1877, lon: 106.823 };
@@ -58,6 +59,9 @@ geo.addEventListener('sourceerror', (e) => {
 });
 addEventListener('online', () => geo.retryDownloads());
 geo.start();
+
+// Landmark Jakarta (Monas, Bundaran HI, Istana Merdeka, Istiqlal, Katedral, Gambir) di koordinat aslinya.
+const landmarks = createLandmarks(scene, geo);
 
 // --- Kamera orbit (seret untuk memutar, roda untuk zoom) ---
 let yaw = 0;
@@ -137,8 +141,10 @@ runBtn.addEventListener('pointercancel', () => { runHeld = false; });
 // --- Gerak dengan tabrakan bangunan ---
 // getHeightAt = puncak bangunan di titik itu (0 di tanah terbuka / tile belum termuat).
 // Titik dianggap tembok kalau ada bagian bangunan yang tingginya > 0,5 m di bawah BODY_TOP.
+// Landmark buatan sendiri punya tabrakan terpisah (landmarks.blocks), karena tidak ada di indeks bangunan peta.
 const PROBES = [[0, 0], [RADIUS, 0], [-RADIUS, 0], [0, RADIUS], [0, -RADIUS]];
 function blocked(x, z) {
+  if (landmarks.blocks(x, z, RADIUS)) return true;
   for (const [ox, oz] of PROBES) {
     if (geo.getHeightAt(x + ox, z + oz, BODY_TOP) > 0.5) return true;
   }
@@ -196,6 +202,7 @@ function frame() {
   );
   camera.lookAt(camTarget);
 
+  landmarks.update(player.position.x, player.position.z);
   geo.onFrameUpdate();
   renderer.render(scene, camera);
 
