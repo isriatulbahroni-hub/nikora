@@ -6,6 +6,7 @@ Kolom *Merge ke main*: hasil uji merge virtual (`git merge-tree`) yang dijalanka
 
 ## A. PR masih terbuka
 - `fitur/bioskop-5d-mesin-adegan` — PR #163 masih terbuka (dicek 3 Des 2026).
+- `fitur/jakarta-lingkungan` — PR #177 terbuka untuk laut, vegetasi/POI OSM, aspal, dan marka jalan Jakarta.
 
 ## B. PR-nya sudah digabung, tetapi ada commit sisa yang dipush sesudahnya
 Isi utama sudah di `main`; hanya commit sesudah merge yang belum masuk. Perlu dicek satu per satu apakah masih relevan atau sudah tergantikan.
@@ -41,7 +42,6 @@ Isi utama sudah di `main`; hanya commit sesudah merge yang belum masuk. Perlu di
 | `docs/perbarui-readme` | perbarui README | Konflik |
 | `perbaikan/ci-merah-main` | perbaikan tes (palem lapangan, aksesori avatar) | Konflik |
 | `perbaiki/tes-spotpose` | perbaikan tes spotPose | Konflik |
-| `fitur/jakarta-lingkungan` | laut, vegetasi dan POI berbasis OSM, aspal/lebar serta marka jalan Jakarta | Belum digabung |
 
 ## D. PR ditutup tanpa digabung
 | Cabang | PR | Merge ke main |
