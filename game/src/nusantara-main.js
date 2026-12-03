@@ -2,6 +2,10 @@
 // Peta: lm-three-geo-play (MIT). Belum ada multiplayer, cuaca nyata, atau ruang acara di sini.
 import * as THREE from 'three';
 import { ThreeGeoPlay } from 'lm-three-geo-play';
+import { createBuildings } from './nusantara-buildings.js';
+import { createLandmarks } from './nusantara-landmarks.js';
+import { createPois } from './nusantara-pois.js';
+import { CATEGORIES } from './nusantara-pois-data.js';
 
 // Pusat percobaan (titik awal pemain = pusat dunia, x=0, z=0).
 const ORIGIN = { lat: -6.1877, lon: 106.823 };
@@ -13,6 +17,9 @@ const BODY_TOP = 2; // parts bangunan yang dasarnya di atas ini bisa dilewati di
 
 const rootEl = document.getElementById('nusantara-root');
 const statusEl = document.getElementById('status');
+const positionEl = document.getElementById('position');
+const nearbyNoteEl = document.getElementById('nearby-note');
+const nearbyListEl = document.getElementById('nearby-list');
 const loadingEl = document.getElementById('loading');
 
 const scene = new THREE.Scene();
@@ -52,12 +59,58 @@ const geo = new ThreeGeoPlay(scene, camera, renderer, {
   renderDistance: 3, // hemat untuk HP; naikkan di laptop
   unitsPerMeter: 1, // 1 satuan dunia = 1 meter
 });
+const mapStyle = geo.getMapStyle();
+mapStyle.backgroundLayer.material.color.setHex(0x858984);
+mapStyle.buildingLayer.isVisible = false;
+const roadColors = {
+  motorway: 0x222629,
+  trunk: 0x24282b,
+  primary: 0x262a2d,
+  secondary: 0x292d30,
+  tertiary: 0x2d3133,
+  minor: 0x303436,
+  service: 0x35393b,
+  pedestrian: 0x625e56,
+  path: 0x625e56,
+};
+for (const [name, color] of Object.entries(roadColors)) {
+  const road = mapStyle.transportationLayer.getTypeByName(name);
+  if (!road || !road.material) continue;
+  road.material.color.setHex(color);
+  if (road.outlineMaterial) road.outlineMaterial.color.setHex(0x191c1e);
+}
+for (const name of ['park', 'grass', 'wood', 'garden']) {
+  const greenery = mapStyle.landCoverLayer.getTypeByName(name);
+  if (greenery && greenery.material) greenery.material.color.setHex(0x607a55);
+}
+const buildings = createBuildings(geo);
 geo.setFollowTarget(player);
 geo.addEventListener('sourceerror', (e) => {
   statusEl.textContent = e.willRetry ? 'Peta gagal dimuat, mencoba lagi…' : 'Peta gagal dimuat (cek koneksi).';
 });
 addEventListener('online', () => geo.retryDownloads());
 geo.start();
+
+// Landmark Jakarta (Monas, Bundaran HI, Istana Merdeka, Istiqlal, Katedral, Gambir) di koordinat aslinya.
+const landmarks = createLandmarks(scene, geo);
+
+// Tempat nyata Jakarta (Alfamart, Indomaret, SPBU, halte, lampu lalu lintas, dll) dari data OSM hasil GitHub Actions.
+let pois = null;
+let poiNote = 'Memuat data tempat…';
+createPois(scene, geo, { url: `${import.meta.env.BASE_URL}data/jakarta-pois.json` })
+  .then((p) => {
+    pois = p;
+    poiNote = `${p.stats.total.toLocaleString('id-ID')} tempat nyata (OSM)`;
+    const snapshot = p.stats.meta.osmBase
+      ? new Date(p.stats.meta.osmBase).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+      : 'tanggal tidak tersedia';
+    nearbyNoteEl.textContent = `${p.stats.total.toLocaleString('id-ID')} tempat OSM · data ${snapshot}`;
+  })
+  .catch((e) => {
+    poiNote = 'Data tempat belum tersedia';
+    nearbyNoteEl.textContent = 'Data tempat belum tersedia';
+    console.warn('[nusantara] POI:', e.message);
+  });
 
 // --- Kamera orbit (seret untuk memutar, roda untuk zoom) ---
 let yaw = 0;
@@ -137,10 +190,15 @@ runBtn.addEventListener('pointercancel', () => { runHeld = false; });
 // --- Gerak dengan tabrakan bangunan ---
 // getHeightAt = puncak bangunan di titik itu (0 di tanah terbuka / tile belum termuat).
 // Titik dianggap tembok kalau ada bagian bangunan yang tingginya > 0,5 m di bawah BODY_TOP.
+// Landmark buatan sendiri punya tabrakan terpisah (landmarks.blocks), karena tidak ada di indeks bangunan peta.
 const PROBES = [[0, 0], [RADIUS, 0], [-RADIUS, 0], [0, RADIUS], [0, -RADIUS]];
 function blocked(x, z) {
+  if (landmarks.blocks(x, z, RADIUS)) return true;
+  if (pois && pois.blocks(x, z, RADIUS)) return true;
   for (const [ox, oz] of PROBES) {
-    if (geo.getHeightAt(x + ox, z + oz, BODY_TOP) > 0.5) return true;
+    const mapHeight = geo.getHeightAt(x + ox, z + oz, BODY_TOP);
+    const facadeHeight = buildings.getHeightAt(x + ox, z + oz, BODY_TOP);
+    if (Math.max(mapHeight, facadeHeight) > 0.5) return true;
   }
   return false;
 }
@@ -157,6 +215,35 @@ const clock = new THREE.Clock();
 let facing = 0;
 let statusTimer = 0;
 const camTarget = new THREE.Vector3();
+
+function updateNearby() {
+  if (!pois) return;
+  const nearby = pois.nearest(player.position.x, player.position.z, 500, 4);
+  if (!nearby.length) {
+    nearbyListEl.replaceChildren();
+    const empty = document.createElement('li');
+    empty.textContent = 'Belum ada tempat dalam radius 500 m';
+    nearbyListEl.append(empty);
+    return;
+  }
+  const rows = nearby.map(({ pose, d }) => {
+    const item = document.createElement('li');
+    item.className = 'nearby-row';
+    const dot = document.createElement('span');
+    dot.className = 'nearby-dot';
+    const category = CATEGORIES[pose.poi.cat];
+    dot.style.setProperty('--poi-color', `#${category.color.toString(16).padStart(6, '0')}`);
+    const name = document.createElement('span');
+    name.className = 'nearby-name';
+    name.textContent = pose.poi.name || category.label;
+    const distance = document.createElement('span');
+    distance.className = 'nearby-distance';
+    distance.textContent = d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`;
+    item.append(dot, name, distance);
+    return item;
+  });
+  nearbyListEl.replaceChildren(...rows);
+}
 
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.1);
@@ -196,6 +283,8 @@ function frame() {
   );
   camera.lookAt(camTarget);
 
+  landmarks.update(player.position.x, player.position.z);
+  if (pois) pois.update(player.position.x, player.position.z, dt, clock.elapsedTime);
   geo.onFrameUpdate();
   renderer.render(scene, camera);
 
@@ -203,7 +292,10 @@ function frame() {
   if (statusTimer > 0.5) {
     statusTimer = 0;
     const s = geo.getTileStats();
-    statusEl.textContent = s.loading > 0 ? `Memuat peta… ${s.ready}/${s.total} kotak` : 'Peta siap';
+    statusEl.textContent = `${s.loading > 0 ? `Memuat peta… ${s.ready}/${s.total} kotak` : 'Peta siap'} · ${poiNote} · ${buildings.getCount().toLocaleString('id-ID')} bangunan`;
+    const { lat, lon } = geo.worldToLatLon(player.position.x, player.position.z);
+    positionEl.textContent = `${lat.toFixed(5)}°, ${lon.toFixed(5)}° · data peta OpenStreetMap`;
+    updateNearby();
     if (s.ready > 0 && loadingEl) loadingEl.hidden = true;
   }
 }

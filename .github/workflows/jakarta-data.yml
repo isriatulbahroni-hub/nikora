@@ -1,0 +1,60 @@
+name: Data Jakarta (OpenStreetMap)
+
+# Mengambil tempat NYATA Jakarta (Alfamart, Indomaret, SPBU, halte, lampu lalu lintas, dll) dari OpenStreetMap
+# lewat Overpass API, memvalidasinya, lalu menyimpannya ke game/public/data/ di cabang yang sama.
+# Tidak pernah berjalan/menulis di main: pembaruan data masuk ke main lewat PR biasa.
+on:
+  workflow_dispatch:
+  push:
+    branches: [fitur/jakarta-hidup]
+    paths:
+      - tools/fetch-jakarta-pois.mjs
+      - .github/workflows/jakarta-data.yml
+
+concurrency:
+  group: jakarta-data-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    name: Ambil dan validasi data OSM
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Ambil data dari Overpass
+        run: node tools/fetch-jakarta-pois.mjs
+      - name: Validasi data (wajib ada, di dalam area, id unik, jumlah minimum)
+        env:
+          REQUIRE_POI_DATA: '1'
+        run: node --test game/src/nusantara-pois-data.test.js
+      - name: Ringkasan
+        run: |
+          {
+            echo '### Data Jakarta dari OpenStreetMap'
+            node -e "const j=require('./game/public/data/jakarta-pois.json');console.log('Total: '+j.meta.total+' tempat, data OSM per '+j.meta.osmBase);console.log('');for(const [k,v] of Object.entries(j.meta.counts))console.log('- '+k+': '+v)"
+            if [ -f game/public/data/jakarta-landmarks-check.json ]; then
+              echo ''
+              echo '### Pemeriksaan koordinat landmark (selisih dengan OSM, meter)'
+              node -e "for(const l of require('./game/public/data/jakarta-landmarks-check.json').landmarks)console.log('- '+l.id+': '+(l.distanceM===null?'tidak ditemukan di OSM':l.distanceM+' m'))"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Simpan ke cabang
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add game/public/data
+          if git diff --cached --quiet; then
+            echo 'Tidak ada perubahan data.'
+          else
+            git commit -m 'data(nusantara): perbarui tempat nyata Jakarta dari OpenStreetMap'
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
