@@ -57,7 +57,7 @@ export function classify(tags = {}) {
 const r5 = (v) => Math.round(v * 1e5) / 1e5;
 
 // Elemen Overpass -> daftar tempat. Duplikat (titik + gedung yang sama) dibuang: kategori + nama + sel ~11 m.
-export function normalize(elements) {
+export function normalize(elements, bbox = BBOX) {
   const seen = new Set();
   const out = [];
   for (const el of elements) {
@@ -66,6 +66,7 @@ export function normalize(elements) {
     const lat = el.lat ?? el.center?.lat;
     const lon = el.lon ?? el.center?.lon;
     if (!c || !Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    if (lat < bbox.south || lat > bbox.north || lon < bbox.west || lon > bbox.east) continue;
     const id = `${el.type[0]}${el.id}`;
     const name = (tags.name || '').trim();
     const key = c === 'lampu' ? id : `${c}|${name.toLowerCase()}|${Math.round(lat * 1e4)}|${Math.round(lon * 1e4)}`;
@@ -122,7 +123,10 @@ async function overpass(query) {
 const LANDMARK_OSM = {
   monas: { ql: '["name"~"^(Monumen Nasional|Monas)$",i]', test: (t) => /^(monumen nasional|monas)$/i.test(t.name || '') },
   'tugu-selamat-datang': { ql: '["name"~"Selamat Datang",i]', test: (t) => /selamat datang/i.test(t.name || '') },
-  'istana-merdeka': { ql: '["name"~"Istana Merdeka",i]', test: (t) => /istana merdeka/i.test(t.name || '') },
+  'istana-merdeka': {
+    ql: '["name"~"Istana Merdeka",i]',
+    test: (t) => /istana merdeka/i.test(t.name || '') && (t.office === 'government' || t.historic === 'castle'),
+  },
   istiqlal: { ql: '["name"~"Istiqlal",i]', test: (t) => /istiqlal/i.test(t.name || '') && t.amenity === 'place_of_worship' },
   katedral: { ql: '["name"~"Katedral",i]', test: (t) => /katedral/i.test(t.name || '') && t.amenity === 'place_of_worship' },
   gambir: { ql: '["name"~"Gambir",i]', test: (t) => /gambir/i.test(t.name || '') && /^(station|halt)$/.test(t.railway || '') },

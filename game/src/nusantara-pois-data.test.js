@@ -21,18 +21,19 @@ test('classify: merek Indonesia dan jenis tempat dari tag OSM', () => {
   assert.equal(classify({ amenity: 'cafe' }), null);
 });
 
-test('normalize: titik + gedung yang sama tidak dobel, tanpa koordinat dibuang, lampu tidak digabung', () => {
+test('normalize: duplikat dibuang, tanpa koordinat dan pusat di luar area diabaikan', () => {
   const els = [
     { type: 'node', id: 1, lat: -6.18, lon: 106.82, tags: { shop: 'convenience', name: 'Alfamart A' } },
     { type: 'way', id: 2, center: { lat: -6.180004, lon: 106.820003 }, tags: { shop: 'convenience', name: 'Alfamart A' } },
     { type: 'node', id: 3, tags: { amenity: 'fuel' } },
     { type: 'node', id: 4, lat: -6.19, lon: 106.82, tags: { highway: 'traffic_signals' } },
     { type: 'node', id: 5, lat: -6.19, lon: 106.82, tags: { highway: 'traffic_signals' } },
+    { type: 'way', id: 6, center: { lat: -6.13, lon: 106.82 }, tags: { amenity: 'fuel' } },
   ];
   const out = normalize(els);
   assert.equal(out.filter((p) => p.c === 'alfamart').length, 1);
   assert.equal(out.filter((p) => p.c === 'lampu').length, 2);
-  assert.equal(out.some((p) => p.c === 'spbu'), false);
+  assert.equal(out.some((p) => p.c === 'spbu'), false, 'pusat bangunan di luar area harus dibuang');
   assert.deepEqual(countBy(out), { alfamart: 1, lampu: 2 });
 });
 
@@ -53,6 +54,12 @@ test('checkLandmarks: jarak ke objek OSM bernama sama', () => {
   assert.equal(r.osm.name, 'Monumen Nasional');
   assert.ok(r.distanceM < 20);
   assert.equal(checkLandmarks([], lm)[0].osm, null);
+  const palace = [{ id: 'istana-merdeka', name: 'Istana Merdeka', lat: -6.1701524, lon: 106.824157 }];
+  const candidates = [
+    { type: 'way', id: 10, center: { lat: -6.16831, lon: 106.82296 }, tags: { name: 'Pompa Istana Merdeka' } },
+    { type: 'way', id: 11, center: { lat: -6.1701524, lon: 106.824157 }, tags: { name: 'Istana Merdeka', office: 'government' } },
+  ];
+  assert.equal(checkLandmarks(candidates, palace)[0].osm.id, 'w11');
   assert.ok(Math.abs(distanceM({ lat: 0, lon: 0 }, { lat: 0, lon: 1 }) - 111195) < 200);
 });
 

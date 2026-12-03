@@ -22,6 +22,14 @@ npm run dev
 - `Space` atau tombol TEPUK: tepuk tangan
 - `R` atau ikon rumah: kembali ke pintu masuk, `M`: suara
 
+## Nusantara — Jakarta Pusat (`/nusantara.html`)
+
+Prototipe eksplorasi 3D dimulai dari area Sarinah–Thamrin. Jalan dan footprint bangunan dimuat dari OpenFreeMap/OpenStreetMap; bangunan dibuat dengan dinding berjendela, variasi warna, dan atap prosedural yang mengikuti footprint serta tag OSM. Model ini mengurangi tampilan ekstrusi balok, tetapi bukan foto atau fotogrametri fasad. Monas, Bundaran HI, Istana Merdeka, Masjid Istiqlal, Katedral, dan Stasiun Gambir memakai model ringan di koordinat landmark. Tempat seperti minimarket, SPBU, halte, bank, rumah sakit, dan lampu lalu lintas berasal dari snapshot OpenStreetMap di `public/data/jakarta-pois.json`; panel menampilkan tempat nyata terdekat dan jaraknya.
+
+Jalankan server Vite dari folder `game`, lalu buka `http://localhost:5173/nusantara.html`. Gerak memakai `WASD`/panah atau joystick di layar sentuh; `Shift`/tombol **LARI** untuk berlari; seret untuk memutar kamera dan scroll untuk zoom. Koneksi internet diperlukan untuk memuat peta.
+
+Data POI dapat diperbarui dengan `node tools/fetch-jakarta-pois.mjs` dari root repo. Sumber dan tanggal snapshot tercatat di metadata JSON; atribusi OpenStreetMap ditampilkan di halaman. Ini masih satu area uji di Jakarta, bukan peta lengkap Indonesia, dan belum memiliki pekerjaan, pertanian, rumah, atau multiplayer.
+
 ## NIKORA Wedding Villa (`/villa.html`)
 
 Dunia jelajah berdasarkan desain NIKORA Wedding Villa: aula pernikahan dengan pelaminan dan 180 kursi, kolam dengan jembatan, taman air mancur, restoran & kafe, dapur, spa, main suite, bridal room, lobby, koridor dengan 8 kamar tamu, dan parkiran. Pemain berjalan masuk ke semua ruangan lewat pintu; dinding, kolam, dan perabot menghalangi jalan. Kontrol: WASD/panah (atau joystick di layar sentuh), scroll untuk zoom. Ada minimap dan label lokasi.

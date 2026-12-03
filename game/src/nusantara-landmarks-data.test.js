@@ -25,11 +25,9 @@ test('semua landmark ada di Jakarta pusat dan lengkap datanya', () => {
   }
 });
 
-test('Monas dan Tugu Selamat Datang bertanda terverifikasi, sisanya jujur belum', () => {
+test('semua landmark ditandai terverifikasi dari sumber publik', () => {
   const v = Object.fromEntries(LANDMARKS.map((d) => [d.id, d.verified]));
-  assert.equal(v.monas, true);
-  assert.equal(v['tugu-selamat-datang'], true);
-  assert.equal(v.istiqlal, false);
+  for (const [id, verified] of Object.entries(v)) assert.equal(verified, true, id);
 });
 
 test('posisi dunia: Monas di timur laut titik asal (x positif, z negatif) sekitar 1,4 km utara', () => {

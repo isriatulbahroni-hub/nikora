@@ -86,11 +86,11 @@ const BUILDERS = {
 
   // Istana Merdeka: bangunan putih berpilar, serambi depan menghadap selatan (+z).
   'istana-merdeka'(g, m) {
-    box(g, m.white, 70, 12, 24, 0, 0, 0);
-    box(g, m.roofGrey, 72, 1, 26, 0, 12, 0);
-    for (const x of [-10, -6, -2, 2, 6, 10]) cyl(g, m.white, 0.8, 0.8, 12, 8, x, 0, 16);
-    box(g, m.white, 24, 1, 8, 0, 12, 16);
-    gable(g, m.white, 24, 5, 1, 0, 13, 19.5);
+    box(g, m.white, 64, 12, 77, 0, 0, 0);
+    box(g, m.roofGrey, 66, 1, 79, 0, 12, 0);
+    for (const x of [-20, -12, -4, 4, 12, 20]) cyl(g, m.white, 0.8, 0.8, 12, 8, x, 0, 38.5);
+    box(g, m.white, 48, 1, 10, 0, 12, 42.5);
+    gable(g, m.white, 48, 5, 1, 0, 13, 47.5);
   },
 
   // Masjid Istiqlal: blok marmer besar, kubah utama, satu menara 96 m di sudut tenggara.
