@@ -16,9 +16,9 @@ function partsFor(kind, color, mats) {
   const parts = [];
   const add = (geometry, material, offsets) => parts.push({ geometry, material, offsets });
   if (kind === 'pin') {
-    add(new THREE.CylinderGeometry(0.12, 0.12, 9, 6), mats.pole, [[0, 4.5, 0]]);
-    add(new THREE.BoxGeometry(3.4, 1.1, 0.35), accent, [[0, 9.6, 0]]);
-    add(new THREE.BoxGeometry(0.35, 1.1, 3.4), accent, [[0, 9.6, 0]]);
+    add(new THREE.CylinderGeometry(0.1, 0.14, 3.4, 6), mats.pole, [[0, 1.7, 0]]);
+    add(new THREE.BoxGeometry(3.8, 1.25, 0.4), mats.white, [[0, 3.05, 0]]);
+    add(new THREE.BoxGeometry(3.35, 0.85, 0.12), accent, [[0, 3.05, 0.25]]);
   } else if (kind === 'spbu') {
     add(new THREE.BoxGeometry(8, 3.5, 6), mats.white, [[0, 1.75, 0]]);
     add(new THREE.BoxGeometry(22, 0.7, 14), accent, [[0, 5.6, 9]]);
@@ -133,7 +133,7 @@ export async function createPois(scene, geo, { url }) {
   const sprites = [];
   for (let i = 0; i < LABEL_COUNT; i++) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
-    s.scale.set(8, 2, 1);
+    s.scale.set(3.4, 0.85, 1);
     s.visible = false;
     root.add(s);
     sprites.push(s);
@@ -157,7 +157,9 @@ export async function createPois(scene, geo, { url }) {
           const { poi } = hit.pose;
           s.material.map = getTex(poi.name || CATEGORIES[poi.cat].label);
           s.material.needsUpdate = true;
-          s.position.set(hit.pose.x, CATEGORIES[poi.cat].kind === 'pin' ? 12 : 8, hit.pose.z);
+          const isPin = CATEGORIES[poi.cat].kind === 'pin';
+          s.position.set(hit.pose.x, isPin ? 3.05 : 8, hit.pose.z);
+          s.scale.set(isPin ? 3.4 : 8, isPin ? 0.85 : 2, 1);
           s.visible = true;
         });
       }

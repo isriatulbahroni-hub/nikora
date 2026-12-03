@@ -1,11 +1,12 @@
 # Status cabang repo nikora
 
-Diperbarui: 29 Okt 2026. Dibuat saat perapian cabang: 122 cabang yang sudah 100% masuk `main` dihapus, lalu PR #122, #95, dan #136 diselesaikan konfliknya dan digabung (tes game 1297 lulus, build lolos), sehingga cabang remote turun dari 158 menjadi 31. Daftar di bawah adalah yang **belum** tergabung. Cek ulang dengan `git branch -r --no-merged origin/main` sebelum bertindak; berkas ini bisa tertinggal.
+Diperbarui: 3 Des 2026. Catatan status cabang diperiksa ulang terhadap GitHub; inventaris lama di bawah tetap perlu diverifikasi sebelum menghapus atau melanjutkan cabang.
 
 Kolom *Merge ke main*: hasil uji merge virtual (`git merge-tree`) yang dijalankan sebelum PR #122, #95, dan #136 digabung; ulangi sebelum bertindak. Bersih = tidak ada konflik, Konflik = perlu diselesaikan manual.
 
 ## A. PR masih terbuka
-Tidak ada.
+- `fitur/bioskop-5d-mesin-adegan` — PR #163 masih terbuka (dicek 3 Des 2026).
+- `fitur/jakarta-lingkungan` — PR #177 terbuka untuk laut, vegetasi/POI OSM, aspal, dan marka jalan Jakarta.
 
 ## B. PR-nya sudah digabung, tetapi ada commit sisa yang dipush sesudahnya
 Isi utama sudah di `main`; hanya commit sesudah merge yang belum masuk. Perlu dicek satu per satu apakah masih relevan atau sudah tergantikan.
@@ -51,6 +52,7 @@ Isi utama sudah di `main`; hanya commit sesudah merge yang belum masuk. Perlu di
 
 ## E. Lain-lain
 - `fitur/karyawan-di-jalan`: cabang baru tanpa PR, mungkin sedang dikerjakan sesi lain. Jangan dihapus.
+- PR #176 `fitur/jakarta-hidup` digabung ke `main` pada 3 Des 2026; seluruh commit cabang sudah ada di `main`.
 
 ## Aturan
 Lihat `CLAUDE.md`. Setiap kali cabang digabung atau ditutup, perbarui berkas ini.

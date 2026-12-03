@@ -5,10 +5,26 @@ import { ThreeGeoPlay } from 'lm-three-geo-play';
 import { createBuildings } from './nusantara-buildings.js';
 import { createLandmarks } from './nusantara-landmarks.js';
 import { createPois } from './nusantara-pois.js';
+import { createVegetation, ROAD_WIDTHS_METERS } from './nusantara-vegetation.js';
+import { createRoadMarkings } from './nusantara-road-markings.js';
+import { createWaterCollision } from './nusantara-water.js';
 import { CATEGORIES } from './nusantara-pois-data.js';
+import { makeAsphaltMaterial } from './road-surface.js';
 
-// Pusat percobaan (titik awal pemain = pusat dunia, x=0, z=0).
-const ORIGIN = { lat: -6.1877, lon: 106.823 };
+// Mode pesisir memakai titik Pantai Laguna dari OSM; mode utama tetap Sarinah–Thamrin.
+const isCoastPreview = new URLSearchParams(location.search).get('area') === 'pesisir';
+const START_AREA = isCoastPreview
+  ? {
+      name: 'Pantai Laguna, Ancol',
+      description: 'Mode tinjau pesisir OSM · WASD/panah jalan · Shift lari · seret untuk memutar kamera',
+      origin: { lat: -6.1224326, lon: 106.8414099 },
+    }
+  : {
+      name: 'Jakarta Pusat, Indonesia',
+      description: 'Jelajahi Sarinah–Thamrin · WASD/panah jalan · Shift lari · seret untuk memutar kamera',
+      origin: { lat: -6.1877, lon: 106.823 },
+    };
+const ORIGIN = START_AREA.origin;
 const TILE_URL = 'https://tiles.openfreemap.org/planet';
 const WALK = 5; // m/detik
 const RUN = 11; // m/detik
@@ -21,10 +37,13 @@ const positionEl = document.getElementById('position');
 const nearbyNoteEl = document.getElementById('nearby-note');
 const nearbyListEl = document.getElementById('nearby-list');
 const loadingEl = document.getElementById('loading');
+document.getElementById('area-name').textContent = START_AREA.name;
+document.getElementById('area-description').textContent = START_AREA.description;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9ec5e8);
-scene.fog = new THREE.Fog(0x9ec5e8, 600, 2200);
+const desktopView = innerWidth >= 1200;
+scene.fog = new THREE.Fog(0x9ec5e8, 600, desktopView ? 10000 : 2200);
 
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 1, 20000);
 const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
@@ -56,34 +75,60 @@ const geo = new ThreeGeoPlay(scene, camera, renderer, {
   tileUrl: TILE_URL,
   originLatLon: ORIGIN,
   zoomLevel: 14,
-  renderDistance: 3, // hemat untuk HP; naikkan di laptop
+  renderDistance: desktopView ? 5 : 3,
   unitsPerMeter: 1, // 1 satuan dunia = 1 meter
 });
 const mapStyle = geo.getMapStyle();
 mapStyle.backgroundLayer.material.color.setHex(0x858984);
 mapStyle.buildingLayer.isVisible = false;
-const roadColors = {
-  motorway: 0x222629,
-  trunk: 0x24282b,
-  primary: 0x262a2d,
-  secondary: 0x292d30,
-  tertiary: 0x2d3133,
-  minor: 0x303436,
-  service: 0x35393b,
-  pedestrian: 0x625e56,
-  path: 0x625e56,
-};
-for (const [name, color] of Object.entries(roadColors)) {
+const asphalt = makeAsphaltMaterial({ color: 0xc2c4c6, bumpScale: 0.12, anisotropy: 4 });
+const roadEdge = new THREE.MeshBasicMaterial({ color: 0x202326 });
+for (const [name, width] of Object.entries(ROAD_WIDTHS_METERS)) {
   const road = mapStyle.transportationLayer.getTypeByName(name);
-  if (!road || !road.material) continue;
-  road.material.color.setHex(color);
-  if (road.outlineMaterial) road.outlineMaterial.color.setHex(0x191c1e);
+  if (!road) continue;
+  road.material = asphalt.material;
+  road.lineWidthMeters = width;
+  road.outlineMaterial = roadEdge;
+  road.outlineWidthMeters = 0.4;
 }
-for (const name of ['park', 'grass', 'wood', 'garden']) {
-  const greenery = mapStyle.landCoverLayer.getTypeByName(name);
-  if (greenery && greenery.material) greenery.material.color.setHex(0x607a55);
+const waterColors = {
+  ocean: 0x347f91,
+  river: 0x43899a,
+  lake: 0x43899a,
+  pond: 0x4b8993,
+  dock: 0x3e7985,
+  swimming_pool: 0x4b95a5,
+};
+for (const [name, color] of Object.entries(waterColors)) {
+  const water = mapStyle.waterLayer.getTypeByName(name);
+  if (water && water.material) water.material.color.setHex(color);
+}
+for (const name of ['river', 'stream', 'tidal_channel', 'flowline', 'canal', 'drain']) {
+  const waterway = mapStyle.waterwayLayer.getTypeByName(name);
+  if (waterway && waterway.material) waterway.material.color.setHex(0x43899a);
+}
+const landCoverColors = {
+  park: 0x6e8d5d,
+  grass: 0x758d60,
+  grassland: 0x758d60,
+  wood: 0x58764f,
+  forest: 0x52704a,
+  garden: 0x6e8758,
+  orchard: 0x648050,
+  mangrove: 0x4f6e52,
+  beach: 0xc5b78f,
+  sand: 0xc5b78f,
+  wetland: 0x708477,
+  marsh: 0x708477,
+};
+for (const [name, color] of Object.entries(landCoverColors)) {
+  const landCover = mapStyle.landCoverLayer.getTypeByName(name);
+  if (landCover && landCover.material) landCover.material.color.setHex(color);
 }
 const buildings = createBuildings(geo);
+const vegetation = createVegetation(geo);
+createRoadMarkings(geo);
+const water = createWaterCollision(geo);
 geo.setFollowTarget(player);
 geo.addEventListener('sourceerror', (e) => {
   statusEl.textContent = e.willRetry ? 'Peta gagal dimuat, mencoba lagi…' : 'Peta gagal dimuat (cek koneksi).';
@@ -104,7 +149,8 @@ createPois(scene, geo, { url: `${import.meta.env.BASE_URL}data/jakarta-pois.json
     const snapshot = p.stats.meta.osmBase
       ? new Date(p.stats.meta.osmBase).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
       : 'tanggal tidak tersedia';
-    nearbyNoteEl.textContent = `${p.stats.total.toLocaleString('id-ID')} tempat OSM · data ${snapshot}`;
+    const coverage = isCoastPreview ? 'cakupan POI Jakarta Pusat' : `data ${snapshot}`;
+    nearbyNoteEl.textContent = `${p.stats.total.toLocaleString('id-ID')} tempat OSM · ${coverage}`;
   })
   .catch((e) => {
     poiNote = 'Data tempat belum tersedia';
@@ -195,6 +241,8 @@ const PROBES = [[0, 0], [RADIUS, 0], [-RADIUS, 0], [0, RADIUS], [0, -RADIUS]];
 function blocked(x, z) {
   if (landmarks.blocks(x, z, RADIUS)) return true;
   if (pois && pois.blocks(x, z, RADIUS)) return true;
+  if (water.blocks(x, z)) return true;
+  if (vegetation.blocks(x, z, RADIUS)) return true;
   for (const [ox, oz] of PROBES) {
     const mapHeight = geo.getHeightAt(x + ox, z + oz, BODY_TOP);
     const facadeHeight = buildings.getHeightAt(x + ox, z + oz, BODY_TOP);
@@ -292,7 +340,7 @@ function frame() {
   if (statusTimer > 0.5) {
     statusTimer = 0;
     const s = geo.getTileStats();
-    statusEl.textContent = `${s.loading > 0 ? `Memuat peta… ${s.ready}/${s.total} kotak` : 'Peta siap'} · ${poiNote} · ${buildings.getCount().toLocaleString('id-ID')} bangunan`;
+    statusEl.textContent = `${s.loading > 0 ? `Memuat peta… ${s.ready}/${s.total} kotak` : 'Peta siap'} · ${poiNote} · ${buildings.getCount().toLocaleString('id-ID')} bangunan · ${vegetation.getCount().toLocaleString('id-ID')} pohon (area hijau OSM)`;
     const { lat, lon } = geo.worldToLatLon(player.position.x, player.position.z);
     positionEl.textContent = `${lat.toFixed(5)}°, ${lon.toFixed(5)}° · data peta OpenStreetMap`;
     updateNearby();
