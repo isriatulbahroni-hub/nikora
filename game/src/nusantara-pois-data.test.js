@@ -87,7 +87,8 @@ test('indeks: tabrakan kotak SPBU dan tiang, pencarian terdekat terurut', () => 
   const n = idx.nearest(a.x, a.z, 100, 5);
   assert.deepEqual(n.map((r) => r.pose.poi.id), ['a', 'b']);
   assert.ok(n[0].d <= n[1].d);
-  assert.equal(hitsPoiCollider(poses[1], poses[1].x, poses[1].z, 0), true);
+  assert.equal(hitsPoiCollider(poses[0], poses[0].x, poses[0].z, 0), true);
+  assert.equal(hitsPoiCollider(poses[1], poses[1].x, poses[1].z, 0), false);
   assert.deepEqual(countByCategory(pois), { spbu: 1, alfamart: 1, indomaret: 1 });
 });
 
