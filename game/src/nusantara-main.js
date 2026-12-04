@@ -10,6 +10,9 @@ import { createRoadMarkings } from './nusantara-road-markings.js';
 import { createWaterCollision } from './nusantara-water.js';
 import { CATEGORIES } from './nusantara-pois-data.js';
 import { makeAsphaltMaterial } from './road-surface.js';
+import { createHotelNetwork, parseHotelParam } from './nusantara-hotel.js';
+import { createHotelRoads, createRouteRibbon } from './nusantara-hotel-roads.js';
+import { planRoute, routeGaps } from './nusantara-hotel-route.js';
 
 // Mode pesisir memakai titik Pantai Laguna dari OSM; mode utama tetap Sarinah–Thamrin.
 const isCoastPreview = new URLSearchParams(location.search).get('area') === 'pesisir';
@@ -144,6 +147,39 @@ geo.start();
 
 // Landmark Jakarta (Monas, Bundaran HI, Istana Merdeka, Istiqlal, Katedral, Gambir) di koordinat aslinya.
 const landmarks = createLandmarks(scene, geo);
+
+// Hotel NIKORA di peta: Lingkar + empat lengan jalan dari peta hotel, dipasang di jangkar lat/lon (nusantara-hotel.js; geser lewat ?hotel=lat,lon,arah).
+// Tiang merah = ujung jalan hotel yang belum tersambung ke jalan OSM (jalan terpotong). Rute: ?tujuan=hotel|villa|hall|royal|masjid (garis biru dari posisi pemain).
+const hotel = createHotelNetwork((lat, lon) => geo.latLonToWorld(lat, lon), parseHotelParam(location.search));
+const hotelRoads = createHotelRoads(scene, hotel);
+const routeRibbon = createRouteRibbon(scene);
+const routeTarget = new URLSearchParams(location.search).get('tujuan');
+const APPROACH_MAX = 400; // m: lebih jauh dari ini dari jalan hotel, rute tidak digambar
+const fmtMeters = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
+const hotelNote = hotel.deadEnds.length
+  ? `hotel: ${hotel.deadEnds.length} gerbang belum tersambung ke jalan OSM`
+  : 'hotel: semua gerbang tersambung';
+let routeNote = '';
+let routeTimer = 99;
+function updateRoute() {
+  if (!routeTarget) return '';
+  const node = hotel.nodeFor(routeTarget);
+  if (!node) {
+    routeRibbon.clear();
+    return `tujuan "${routeTarget}" tidak dikenal (hotel, villa, hall, royal, masjid)`;
+  }
+  const r = planRoute(hotel.network, { x: player.position.x, z: player.position.z }, node);
+  if (!r) {
+    routeRibbon.clear();
+    return `rute ke ${routeTarget} terputus: jalan belum tersambung`;
+  }
+  if (r.approach && r.legs[0].len > APPROACH_MAX) {
+    routeRibbon.clear();
+    return `jalan hotel ${fmtMeters(r.legs[0].len)} dari Anda, rute tidak digambar`;
+  }
+  routeRibbon.set(r.pts);
+  return `rute ke ${routeTarget}: ${fmtMeters(r.total)}${routeGaps(r) ? ' (ada sambungan putus!)' : ''}`;
+}
 
 // Tempat nyata Jakarta (Alfamart, Indomaret, SPBU, halte, lampu lalu lintas, dll) dari data OSM hasil GitHub Actions.
 let pois = null;
@@ -338,6 +374,12 @@ function frame() {
   camera.lookAt(camTarget);
 
   landmarks.update(player.position.x, player.position.z);
+  hotelRoads.update(player.position.x, player.position.z);
+  routeTimer += dt;
+  if (routeTimer > 1) {
+    routeTimer = 0;
+    routeNote = updateRoute();
+  }
   if (pois) pois.update(player.position.x, player.position.z, dt, clock.elapsedTime);
   geo.onFrameUpdate();
   renderer.render(scene, camera);
@@ -346,7 +388,7 @@ function frame() {
   if (statusTimer > 0.5) {
     statusTimer = 0;
     const s = geo.getTileStats();
-    statusEl.textContent = `${s.loading > 0 ? `Memuat peta… ${s.ready}/${s.total} kotak` : 'Peta siap'} · ${poiNote} · ${buildings.getCount().toLocaleString('id-ID')} bangunan · ${vegetation.getCount().toLocaleString('id-ID')} pohon (area hijau OSM)`;
+    statusEl.textContent = `${s.loading > 0 ? `Memuat peta… ${s.ready}/${s.total} kotak` : 'Peta siap'} · ${poiNote} · ${buildings.getCount().toLocaleString('id-ID')} bangunan · ${vegetation.getCount().toLocaleString('id-ID')} pohon (area hijau OSM) · ${hotelNote}${routeNote ? ` · ${routeNote}` : ''}`;
     const { lat, lon } = geo.worldToLatLon(player.position.x, player.position.z);
     positionEl.textContent = `${lat.toFixed(5)}°, ${lon.toFixed(5)}° · data peta OpenStreetMap`;
     updateNearby();
