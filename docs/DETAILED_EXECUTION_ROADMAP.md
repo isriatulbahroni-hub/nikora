@@ -1,5 +1,7 @@
 # ORBIT — Detailed Execution Roadmap
 
+> Snapshot dan rencana fase historis; status implementasi di bawah tidak otomatis mencerminkan keadaan sekarang. Untuk audit as-built per 4 Des 2026, lihat [audit proyek terkini](./EXISTING_PROJECT_AUDIT.md); untuk urutan NIKORA Real Life World, lihat [roadmap implementasi](./IMPLEMENTATION_ROADMAP.md).
+
 > Dokumen turunan dari [master blueprint](../README.md). Dokumen ini merinci urutan eksekusi Fase 0–14; bukan spesifikasi modul lengkap, backlog siap sprint, jadwal bertanggal, atau bukti bahwa fitur telah dibuat.
 
 ## Status dan batas dokumen
