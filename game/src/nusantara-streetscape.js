@@ -5,7 +5,8 @@ const SIDEWALK_CLASSES = new Set(['primary', 'secondary', 'tertiary', 'minor', '
 const STREETLIGHT_SPACING_METERS = [28, 45, 65, 95];
 const SIDEWALK_WIDTH_METERS = 1.2;
 const CURB_WIDTH_METERS = 0.15;
-// Trotoar dipotong per ruas sependek ini supaya bagian yang jatuh di atas jalan lain bisa dibuang.
+// Ruas jalan diperiksa tiap sekian meter terhadap jalan lain; ruas berurutan yang bebas digabung jadi satu bidang,
+// jadi jumlah titik hampir sama dengan tanpa pemeriksaan (hanya bertambah di persimpangan).
 const SIDEWALK_PIECE_METERS = 3;
 // Jarak tambahan (m) dari tepi aspal jalan lain: trotoar di dalam jarak ini dianggap menimpa jalan itu.
 const ROAD_CLEARANCE_METERS = 0.3;
@@ -203,25 +204,33 @@ export function buildStreetscapeData(features, unitsPerMeter = 1) {
         const nx = -dz / length;
         const nz = dx / length;
         const pieces = Math.max(1, Math.ceil(length / pieceLength));
-        for (let k = 0; k < pieces; k++) {
-          const t0 = k / pieces;
-          const t1 = (k + 1) / pieces;
-          const a = [segmentStart[0] + dx * t0, segmentStart[1] + dz * t0];
-          const b = [segmentStart[0] + dx * t1, segmentStart[1] + dz * t1];
-          const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-          for (const side of [-1, 1]) {
-            const curbCenter = side * (edge + CURB_WIDTH_METERS / 2);
-            const curbOuterEdge = side * (edge + CURB_WIDTH_METERS);
-            const sidewalkCenter = side * (edge + CURB_WIDTH_METERS + SIDEWALK_WIDTH_METERS / 2);
+        const pointAt = (t) => [segmentStart[0] + dx * t, segmentStart[1] + dz * t];
+        for (const side of [-1, 1]) {
+          const curbCenter = side * (edge + CURB_WIDTH_METERS / 2);
+          const curbOuterEdge = side * (edge + CURB_WIDTH_METERS);
+          const sidewalkCenter = side * (edge + CURB_WIDTH_METERS + SIDEWALK_WIDTH_METERS / 2);
+          // Satu bidang per rentang berurutan yang bebas dari jalan lain (bukan per 3 m): titik tidak membengkak.
+          let runStart = -1;
+          const flush = (endPiece) => {
+            if (runStart < 0) return;
+            const a = pointAt(runStart / pieces);
+            const b = pointAt(endPiece / pieces);
+            addQuad(positions, colors, a, b, curbCenter, CURB_WIDTH_METERS, 0.13, unitsPerMeter, DETAIL_RGB.curb);
+            addCurbFace(positions, colors, a, b, curbOuterEdge, 0.02, 0.13, unitsPerMeter, DETAIL_RGB.curbFace);
+            addQuad(positions, colors, a, b, sidewalkCenter, SIDEWALK_WIDTH_METERS, 0.07, unitsPerMeter, DETAIL_RGB.sidewalk);
+            runStart = -1;
+          };
+          for (let k = 0; k < pieces; k++) {
+            const mid = pointAt((k + 0.5) / pieces);
             const sidewalkX = mid[0] + nx * sidewalkCenter * unitsPerMeter;
             const sidewalkZ = mid[1] + nz * sidewalkCenter * unitsPerMeter;
             const curbX = mid[0] + nx * curbCenter * unitsPerMeter;
             const curbZ = mid[1] + nz * curbCenter * unitsPerMeter;
-            if (roadIndex.covers(sidewalkX, sidewalkZ, id) || roadIndex.covers(curbX, curbZ, id)) continue;
-            addQuad(positions, colors, a, b, curbCenter, CURB_WIDTH_METERS, 0.13, unitsPerMeter, DETAIL_RGB.curb);
-            addCurbFace(positions, colors, a, b, curbOuterEdge, 0.02, 0.13, unitsPerMeter, DETAIL_RGB.curbFace);
-            addQuad(positions, colors, a, b, sidewalkCenter, SIDEWALK_WIDTH_METERS, 0.07, unitsPerMeter, DETAIL_RGB.sidewalk);
+            const blocked = roadIndex.covers(sidewalkX, sidewalkZ, id) || roadIndex.covers(curbX, curbZ, id);
+            if (blocked) flush(k);
+            else if (runStart < 0) runStart = k;
           }
+          flush(pieces);
         }
       }
     }
@@ -405,6 +414,9 @@ export function createStreetscape(geo, initialTier = 3) {
       surface.castShadow = false;
       surface.receiveShadow = false;
       group.add(surface);
+      // Data mentah (larik angka JS) tidak dipakai lagi setelah masuk ke GPU: lepaskan supaya memori HP tidak menumpuk.
+      data.positions = [];
+      data.colors = [];
     }
     updateLamps(entry);
     tile.object3D.add(group);
