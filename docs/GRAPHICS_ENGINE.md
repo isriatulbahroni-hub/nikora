@@ -21,6 +21,7 @@
 - Jendela, material/fasad, atap fallback, bentuk pohon, lebar jalan fallback dan detail hotel/landmark adalah estimasi/artistik, bukan fotogrametri.
 - Nusantara kini memakai modul kualitas bersama; jarak tile, pixel ratio, kabut, dan shadow-map mengikuti profil yang dipilih.
 - Nusantara kini menyediakan profil `LOW`, `MEDIUM`, `HIGH`, `ULTRA`, dan `WEB`. Profil mengatur pixel ratio, jarak tile, kabut, serta izin shadow-map; `WEB` menyesuaikan tier berdasarkan waktu frame.
+- Profil bisa dipilih sejak halaman dimulai dengan `?profil=LOW` (juga `MEDIUM`, `HIGH`, `ULTRA`, atau `WEB`), agar pengujian tidak perlu mengganti tier setelah tile dimuat.
 
 | Profil | Pixel ratio maksimum | Render distance | Shadow-map |
 |---|---:|---:|---|
@@ -45,7 +46,9 @@ Diukur pada Intel HD Graphics 520, browser melaporkan `deviceMemory=8 GB`, viewp
 | Sebelum profil (render distance 5, DPR 1,25) | 31,9 | 33,4 ms | 305 | 554 MB | 934 bangunan, 29.784 pohon |
 | Sesudah, LOW (render distance 2, DPR render 0,75) | 33,6 | 49,9 ms | 149 | 281 MB | 514 bangunan, 7.682 pohon |
 
-Kedua pengukuran memakai Intel HD Graphics 520, browser melaporkan `deviceMemory=8 GB`, viewport CSS 1280×720, dan kamera awal Sarinah–Thamrin. LOW diuji 15 detik setelah peta siap dan stabilisasi 10 detik. Draw call dihitung dengan membungkus pemanggilan draw WebGL. FPS rata-rata LOW setara baseline, tetapi p95 lebih tinggi; hasil ini belum membuktikan kelancaran stabil pada perangkat sasaran.
+Kedua pengukuran memakai Intel HD Graphics 520, browser melaporkan `deviceMemory=8 GB`, viewport CSS 1280×720, dan kamera awal Sarinah–Thamrin. Pengukuran baseline memakai pemanasan 5 detik dan jendela 12 detik; LOW memakai stabilisasi 10 detik dan jendela 15 detik. Keduanya satu kali jalan, sehingga bukan perbandingan terkontrol. P95 33,4 ms dan 49,9 ms masing-masing dekat dengan dua dan tiga interval vsync pada 60 Hz; sejumlah kecil frame lambat dapat menggeser p95 satu interval. Angka ini tidak membuktikan LOW lebih lambat atau menunjukkan penyebabnya.
+
+Sampler tambahan 15 detik pada halaman LOW setelah status siap mencatat 0 dari 50 jeda di atas 40 ms saat status menunjukkan pemuatan, serta 35 long task. Pemeriksaan dilakukan melalui browser terintegrasi pada viewport 762×438, bukan 1280×720; status juga hanya diperbarui setiap 0,5 detik. Ini menunjukkan kerja main-thread saat peta tampak siap, tetapi tidak mengisolasi GC, update per frame, GPU/compositor, atau tile yang selesai di antara pembaruan status. Penyebab lompatan p95 lama belum terkonfirmasi; diperlukan benchmark berulang dengan pemanasan, jendela, viewport, dan jalur pemilihan profil yang sama.
 
 Heap adalah pemakaian JavaScript yang dilaporkan Chromium, bukan RAM proses browser atau VRAM GPU. Nilai draw call dan heap bergantung pada tile serta waktu pengambilan. Screenshot sebelum dan sesudah:
 

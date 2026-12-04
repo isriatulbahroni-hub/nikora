@@ -328,6 +328,9 @@ function makeTreeMeshes(group, trees, unitsPerMeter, geometries, materials) {
   const partRotation = new THREE.Quaternion();
   const quaternion = new THREE.Quaternion();
   const euler = new THREE.Euler();
+  const up = new THREE.Vector3(0, 1, 0);
+  const offset = new THREE.Vector3();
+  const color = new THREE.Color();
 
   for (const [species, poses] of bySpecies) {
     for (const part of TREE_MODELS[species]) {
@@ -336,11 +339,11 @@ function makeTreeMeshes(group, trees, unitsPerMeter, geometries, materials) {
       mesh.castShadow = false;
       mesh.receiveShadow = false;
       poses.forEach((tree, index) => {
-        yaw.setFromAxisAngle(new THREE.Vector3(0, 1, 0), tree.rotation);
+        yaw.setFromAxisAngle(up, tree.rotation);
         euler.set(part.tilt || 0, part.angle || 0, 0);
         partRotation.setFromEuler(euler);
         quaternion.copy(yaw).multiply(partRotation);
-        const offset = new THREE.Vector3(part.x || 0, part.y, part.z || 0)
+        offset.set(part.x || 0, part.y, part.z || 0)
           .multiplyScalar(unitsPerMeter * tree.scale)
           .applyQuaternion(yaw);
         position.set(tree.x, 0, tree.z).add(offset);
@@ -351,8 +354,8 @@ function makeTreeMeshes(group, trees, unitsPerMeter, geometries, materials) {
         );
         matrix.compose(position, quaternion, scale);
         mesh.setMatrixAt(index, matrix);
-        const color = LEAF_COLORS[species][tree.colorIndex];
-        mesh.setColorAt(index, new THREE.Color(part.material === 'leaf' ? color : 0x6b4a2f));
+        color.setHex(part.material === 'leaf' ? LEAF_COLORS[species][tree.colorIndex] : 0x6b4a2f);
+        mesh.setColorAt(index, color);
       });
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;

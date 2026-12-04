@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TIER_COUNT, createQualityGovernor, settingsFor, settingsForProfile } from './quality.js';
+import { TIER_COUNT, createQualityGovernor, profileFromSearch, settingsFor, settingsForProfile } from './quality.js';
 
 const run = (gov, frameMs, count, start) => {
   let t = start;
@@ -24,6 +24,13 @@ test('named profiles: render budget is explicit and LOW disables shadows', () =>
   assert.equal(settingsForProfile('MEDIUM', 2).renderDistance, 3);
   assert.equal(settingsForProfile('HIGH', 2).renderDistance, 4);
   assert.equal(settingsForProfile('ULTRA', 2).ratio, 2);
+});
+
+test('profileFromSearch selects a valid initial profile and falls back for unknown values', () => {
+  assert.equal(profileFromSearch('?profil=low'), 'LOW');
+  assert.equal(profileFromSearch('?area=pesisir&profil=HIGH'), 'HIGH');
+  assert.equal(profileFromSearch('?profil=unknown'), 'WEB');
+  assert.equal(profileFromSearch(''), 'WEB');
 });
 
 test('WEB profile maps governor tiers to a capped adaptive render budget', () => {

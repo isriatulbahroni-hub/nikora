@@ -24,8 +24,10 @@ function partsFor(kind, color, mats) {
     add(new THREE.BoxGeometry(22, 0.7, 14), accent, [[0, 5.6, 9]]);
     add(new THREE.CylinderGeometry(0.3, 0.3, 5.4, 8), mats.pole, [[-8, 2.7, 4], [8, 2.7, 4], [-8, 2.7, 14], [8, 2.7, 14]]);
   } else if (kind === 'halte') {
+    add(new THREE.BoxGeometry(5.1, 0.16, 2), new THREE.MeshLambertMaterial({ color: 0x9b9b94 }), [[0, 0.08, 0]]);
     add(new THREE.BoxGeometry(5.2, 0.25, 2.2), accent, [[0, 2.7, 0]]);
     add(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 6), mats.pole, [[-2.4, 1.3, 0.9], [2.4, 1.3, 0.9]]);
+    add(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 6), mats.pole, [[-1.6, 0.25, 0.5], [1.6, 0.25, 0.5]]);
     add(new THREE.BoxGeometry(4.6, 0.12, 0.5), mats.pole, [[0, 0.5, 0.5]]);
   } else if (kind === 'lampu') {
     add(new THREE.CylinderGeometry(0.1, 0.1, 6.5, 6), mats.pole, [[0, 3.25, 0]]);
@@ -53,6 +55,13 @@ function labelTexture(text) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+export function setLabelTexture(material, texture) {
+  if (material.map === texture) return;
+  const needsProgramUpdate = material.map === null;
+  material.map = texture;
+  if (needsProgramUpdate) material.needsUpdate = true;
 }
 
 // url = alamat jakarta-pois.json. Melempar galat bila data tidak ada/tidak valid (dunia tetap jalan tanpa tempat).
@@ -155,8 +164,7 @@ export async function createPois(scene, geo, { url }) {
           const hit = near[i];
           if (!hit) { s.visible = false; return; }
           const { poi } = hit.pose;
-          s.material.map = getTex(poi.name || CATEGORIES[poi.cat].label);
-          s.material.needsUpdate = true;
+          setLabelTexture(s.material, getTex(poi.name || CATEGORIES[poi.cat].label));
           const isPin = CATEGORIES[poi.cat].kind === 'pin';
           s.position.set(hit.pose.x, isPin ? 3.05 : 8, hit.pose.z);
           s.scale.set(isPin ? 3.4 : 8, isPin ? 0.85 : 2, 1);

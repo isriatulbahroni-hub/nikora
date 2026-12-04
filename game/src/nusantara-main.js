@@ -7,13 +7,15 @@ import { createLandmarks } from './nusantara-landmarks.js';
 import { createPois } from './nusantara-pois.js';
 import { createVegetation, ROAD_WIDTHS_METERS } from './nusantara-vegetation.js';
 import { createRoadMarkings } from './nusantara-road-markings.js';
+import { createStreetscape } from './nusantara-streetscape.js';
+import { applyLandCoverColors, applyLandUseColors } from './nusantara-ground.js';
 import { createWaterCollision } from './nusantara-water.js';
 import { CATEGORIES } from './nusantara-pois-data.js';
 import { makeAsphaltMaterial } from './road-surface.js';
 import { createHotelNetwork, parseHotelParam } from './nusantara-hotel.js';
 import { createHotelRoads, createRouteRibbon } from './nusantara-hotel-roads.js';
 import { planRoute, routeGaps } from './nusantara-hotel-route.js';
-import { createQualityGovernor, QUALITY_PROFILES, settingsForProfile } from './quality.js';
+import { createQualityGovernor, profileFromSearch, QUALITY_PROFILES, settingsForProfile } from './quality.js';
 
 // Mode pesisir memakai titik Pantai Laguna dari OSM; mode utama tetap Sarinah–Thamrin.
 const isCoastPreview = new URLSearchParams(location.search).get('area') === 'pesisir';
@@ -42,6 +44,7 @@ const nearbyNoteEl = document.getElementById('nearby-note');
 const nearbyListEl = document.getElementById('nearby-list');
 const loadingEl = document.getElementById('loading');
 const qualitySelect = document.getElementById('quality-profile');
+qualitySelect.value = profileFromSearch(location.search, qualitySelect.value);
 const qualityGovernor = createQualityGovernor({
   deviceRatio: window.devicePixelRatio || 1,
   cap: QUALITY_PROFILES.WEB.cap,
@@ -49,6 +52,7 @@ const qualityGovernor = createQualityGovernor({
 });
 let selectedQualityProfile = qualitySelect.value;
 let activeQuality = settingsForProfile(selectedQualityProfile, window.devicePixelRatio || 1, qualityGovernor.tier);
+let streetscape = null;
 document.getElementById('area-name').textContent = START_AREA.name;
 document.getElementById('area-description').textContent = START_AREA.description;
 
@@ -108,11 +112,14 @@ function applyQualityProfile(name, tier = qualityGovernor.tier) {
   sun.castShadow = next.shadows;
   scene.fog.far = FOG_FAR_BY_TIER[next.tier];
   geo.getMapConfig().set({ renderDistance: next.renderDistance });
+  if (streetscape) streetscape.setTier(next.tier);
 }
 qualitySelect.addEventListener('change', () => applyQualityProfile(qualitySelect.value));
 const mapStyle = geo.getMapStyle();
-mapStyle.backgroundLayer.material.color.setHex(0x858984);
+mapStyle.backgroundLayer.material.color.setHex(0x918d7a);
 mapStyle.buildingLayer.isVisible = false;
+applyLandUseColors(mapStyle.landUseLayer);
+applyLandCoverColors(mapStyle.landCoverLayer);
 const asphalt = makeAsphaltMaterial({ color: 0xc2c4c6, bumpScale: 0.12, anisotropy: 4 });
 const roadEdge = new THREE.MeshBasicMaterial({ color: 0x202326 });
 for (const [name, width] of Object.entries(ROAD_WIDTHS_METERS)) {
@@ -139,27 +146,10 @@ for (const name of ['river', 'stream', 'tidal_channel', 'flowline', 'canal', 'dr
   const waterway = mapStyle.waterwayLayer.getTypeByName(name);
   if (waterway && waterway.material) waterway.material.color.setHex(0x43899a);
 }
-const landCoverColors = {
-  park: 0x6e8d5d,
-  grass: 0x758d60,
-  grassland: 0x758d60,
-  wood: 0x58764f,
-  forest: 0x52704a,
-  garden: 0x6e8758,
-  orchard: 0x648050,
-  mangrove: 0x4f6e52,
-  beach: 0xc5b78f,
-  sand: 0xc5b78f,
-  wetland: 0x708477,
-  marsh: 0x708477,
-};
-for (const [name, color] of Object.entries(landCoverColors)) {
-  const landCover = mapStyle.landCoverLayer.getTypeByName(name);
-  if (landCover && landCover.material) landCover.material.color.setHex(color);
-}
 const buildings = createBuildings(geo);
 const vegetation = createVegetation(geo);
 createRoadMarkings(geo);
+streetscape = createStreetscape(geo, activeQuality.tier);
 const water = createWaterCollision(geo);
 geo.setFollowTarget(player);
 geo.addEventListener('sourceerror', (e) => {
