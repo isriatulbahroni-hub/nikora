@@ -47,6 +47,9 @@
 
       #attr { left: 0; right: 0; bottom: 0; padding: 4px 10px max(4px, env(safe-area-inset-bottom)); font-size: 11px; background: rgba(0,0,0,.45); text-shadow: none; }
       #attr a { color: #cfe4ff; }
+      #quality-control { top: max(10px, env(safe-area-inset-top)); right: 10px; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; background: rgba(10,25,38,.68); font-size: 12px; }
+      #quality-profile { max-width: 130px; border: 0; color: #fff; background: transparent; font: inherit; }
+      #quality-profile option { color: #14283d; }
       #stick { left: max(18px, env(safe-area-inset-left)); bottom: calc(max(28px, env(safe-area-inset-bottom)) + 26px); width: 120px; height: 120px; border-radius: 50%; background: rgba(0,0,0,.25); border: 2px solid rgba(255,255,255,.45); display: none; }
       #knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.6); }
       @media (pointer: coarse) { #stick { display: block; } }
@@ -75,6 +78,16 @@
         <ul id="nearby-list"><li>Tempat terdekat akan tampil di sini</li></ul>
       </aside>
     </div>
+    <label id="quality-control" class="hud" for="quality-profile">
+      Grafik
+      <select id="quality-profile" aria-label="Profil kualitas grafis">
+        <option value="WEB" selected>WEB adaptif</option>
+        <option value="LOW">LOW</option>
+        <option value="MEDIUM">MEDIUM</option>
+        <option value="HIGH">HIGH</option>
+        <option value="ULTRA">ULTRA</option>
+      </select>
+    </label>
     <div id="stick" class="hud"><div id="knob"></div></div>
     <button id="run" class="hud" type="button">LARI</button>
     <div id="attr" class="hud">

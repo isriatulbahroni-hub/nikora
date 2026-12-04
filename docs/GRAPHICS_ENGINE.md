@@ -19,13 +19,38 @@
 - Tidak ada trotoar lengkap, curb/drainase, zebra crossing atau kendaraan lalu lintas yang terbukti pada entry Nusantara saat audit. Marka jalan yang ada bukan keseluruhan infrastruktur jalan.
 - Sinyal lampu POI berubah menurut siklus simulasi deterministik, bukan data fase sinyal nyata; tidak ada cuaca/traffic live.
 - Jendela, material/fasad, atap fallback, bentuk pohon, lebar jalan fallback dan detail hotel/landmark adalah estimasi/artistik, bukan fotogrametri.
-- Kualitas adaptif ada sebagai modul di proyek, tetapi Nusantara entry menentukan jarak tile dari ukuran layar dan belum terbukti memakai governor resolusi tersebut.
+- Nusantara kini memakai modul kualitas bersama; jarak tile, pixel ratio, kabut, dan shadow-map mengikuti profil yang dipilih.
+- Nusantara kini menyediakan profil `LOW`, `MEDIUM`, `HIGH`, `ULTRA`, dan `WEB`. Profil mengatur pixel ratio, jarak tile, kabut, serta izin shadow-map; `WEB` menyesuaikan tier berdasarkan waktu frame.
+
+| Profil | Pixel ratio maksimum | Render distance | Shadow-map |
+|---|---:|---:|---|
+| LOW | 0,75 | 2 tile | Mati |
+| MEDIUM | 1 | 3 tile | Diizinkan |
+| HIGH | 1,75 | 4 tile | Diizinkan |
+| ULTRA | 2 | 5 tile | Diizinkan |
+| WEB | 1,25 | adaptif, 4–2 tile | Adaptif |
 
 ## Hasil validasi performa
 
 Build `game/` berhasil. Vite memberi peringatan chunk besar: bundle `three.module` sekitar 607 kB dan `livekit-client` sekitar 590 kB (sebelum gzip); beberapa halaman membawa kode besar lainnya. Ini angka build, bukan ukuran halaman Nusantara yang pasti diunduh pada setiap jalur.
 
-Belum ada hasil FPS, waktu muat, RAM, thermal, atau crash pada Intel HD 520/RAM 8 GB maupun perangkat Android/iOS. Tidak boleh mengklaim target perangkat lolos hanya dari unit test/headless browser.
+Belum ada hasil validasi pada perangkat Android/iOS. Pengukuran Intel HD 520 di bawah hanya berlaku untuk kondisi uji ini dan tidak membuktikan target perangkat lolos.
+
+### Pengukuran performa Nusantara (4 Desember 2026)
+
+Diukur pada Intel HD Graphics 520, browser melaporkan `deviceMemory=8 GB`, viewport CSS 1280×720, DPR 1,25 (canvas 1600×900), setelah peta siap dan lima detik pemanasan. Instrumen menghitung interval `requestAnimationFrame`, draw call WebGL, dan `performance.memory` selama 12 detik.
+
+| Konfigurasi | FPS rata-rata | p95 frame time | Draw call/frame (rata-rata) | Heap JS | Muatan peta |
+|---|---:|---:|---:|---:|---|
+| Sebelum profil (render distance 5, DPR 1,25) | 31,9 | 33,4 ms | 305 | 554 MB | 934 bangunan, 29.784 pohon |
+| Sesudah, LOW (render distance 2, DPR render 0,75) | 33,6 | 49,9 ms | 149 | 281 MB | 514 bangunan, 7.682 pohon |
+
+Kedua pengukuran memakai Intel HD Graphics 520, browser melaporkan `deviceMemory=8 GB`, viewport CSS 1280×720, dan kamera awal Sarinah–Thamrin. LOW diuji 15 detik setelah peta siap dan stabilisasi 10 detik. Draw call dihitung dengan membungkus pemanggilan draw WebGL. FPS rata-rata LOW setara baseline, tetapi p95 lebih tinggi; hasil ini belum membuktikan kelancaran stabil pada perangkat sasaran.
+
+Heap adalah pemakaian JavaScript yang dilaporkan Chromium, bukan RAM proses browser atau VRAM GPU. Nilai draw call dan heap bergantung pada tile serta waktu pengambilan. Screenshot sebelum dan sesudah:
+
+- [Sebelum profil](./screenshots/nusantara-quality-before.jpg)
+- [Sesudah profil LOW](./screenshots/nusantara-quality-after-low.jpg)
 
 ## Tahapan visual yang direkomendasikan
 
