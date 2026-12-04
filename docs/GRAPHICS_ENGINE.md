@@ -29,10 +29,10 @@ Belum ada hasil FPS, waktu muat, RAM, thermal, atau crash pada Intel HD 520/RAM 
 
 ## Tahapan visual yang direkomendasikan
 
-1. Pertahankan geometri/posisi OSM, tetapi beri metadata untuk tag asli vs fallback.
+1. Utamakan geometri/posisi dari sumber resmi yang telah disetujui; gunakan OSM hanya sebagai pelengkap detail yang tidak tersedia dan beri metadata pada setiap fallback.
 2. Ukur baseline satu area: tile/mesh/texture count, waktu muat, frame-time dan memori desktop kelas rendah serta mobile.
 3. Terapkan asset/LOD, culling, batas detail, pixel ratio adaptif dan pengurangan bayangan hanya berdasarkan pengukuran.
-4. Bandingkan avatar manusia yang lisensinya jelas pada web entry aktif; jaga fallback tanpa merusak kontrol/collision.
+4. Integrasi avatar manusia pada Nusantara ditunda atas arahan pemilik proyek; jangan mengerjakan atau mengaktifkannya sebelum ada persetujuan baru.
 5. Tambahkan detail jalan, pencahayaan dan material secara bertahap; tiap fitur memiliki budget GPU dan uji visual.
 6. Perluas wilayah setelah streaming dan pemulihan tile diuji, bukan dengan satu scene seluruh dunia di memori.
 

@@ -10,9 +10,11 @@ Dokumen ini menerjemahkan visi dunia global menjadi batas sistem yang dapat diba
 1. `game/` dan halaman dunia Three.js yang ada tetap menjadi produk web utama.
 2. Satu dunia logis global adalah sasaran produk; server regional adalah pilihan infrastruktur untuk menjaga latensi dan kapasitas, bukan dunia game yang terpisah.
 3. Pertahankan halaman, modul, kontrak undangan, peta, kontrol, dan fitur yang sudah berjalan. Perluasan harus bertahap dan diuji.
-4. OSM dan sumber geografis lain memiliki metadata, lisensi, tanggal, dan tingkat kelengkapan. Estimasi visual dan aset artistik tidak boleh diberi label sebagai data lapangan.
-5. Istilah "mendekati GTA 6" hanya aspirasi kualitas visual. Itu bukan klaim kesetaraan teknis, dan bukan izin untuk menyalin aset atau desain.
-6. Saldo, kepemilikan, jabatan virtual, dan hasil simulasi kelak ditetapkan server. UI browser bukan sumber otoritas.
+4. Untuk pengembangan tiap wilayah, data resmi pemerintah negara yang berwenang menjadi sumber utama nama, kode, batas, dan tema yang tersedia. OSM hanya pelengkap detail; estimasi dan aset artistik mengisi celah saja serta harus diberi label. Ini prinsip target; halaman Nusantara web saat ini masih menggunakan OSM dan belum memiliki layer resmi yang terverifikasi.
+5. Status resmi tidak otomatis memberi hak pakai. Setiap dataset perlu provenance, tanggal, versi, lisensi, syarat distribusi publik/lintas negara, dan persetujuan yang diwajibkan.
+6. Integrasi avatar manusia ke Nusantara ditunda atas arahan pemilik proyek; jangan dikerjakan sebelum ada persetujuan baru.
+7. Istilah "mendekati GTA 6" hanya aspirasi kualitas visual. Itu bukan klaim kesetaraan teknis, dan bukan izin untuk menyalin aset atau desain.
+8. Saldo, kepemilikan, jabatan virtual, dan hasil simulasi kelak ditetapkan server. UI browser bukan sumber otoritas.
 
 ## Legenda status
 
@@ -107,3 +109,4 @@ Pemisahan region/cell, database spasial, cache, worker, antrean dan protokol bel
 - [Audit as-built](./EXISTING_PROJECT_AUDIT.md)
 - [Roadmap bertahap](./IMPLEMENTATION_ROADMAP.md)
 - [Rencana cakupan wilayah Indonesia](./INDONESIA_REGION_PLAN.md)
+- [Register sumber data Jakarta](./DATA_SOURCE_REGISTER.md)

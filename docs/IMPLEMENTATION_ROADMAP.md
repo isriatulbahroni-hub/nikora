@@ -18,9 +18,9 @@ Dokumen ini memecah visi global menjadi gerbang yang dapat diuji. Roadmap fase l
 
 ## Tahap 2 - Satu wilayah Nusantara yang dapat dipertanggungjawabkan
 
-**Pekerjaan:** gunakan halaman Nusantara yang ada; tetapkan snapshot/coverage sumber, pisahkan fakta OSM/estimasi/artistik, ukur peta/performanya, dan perbaiki pengalaman visual yang diprioritaskan. Pertahankan koordinat dan footprint OSM. Detail tanpa tag tetap diberi label estimasi. Pilih satu area terukur, bukan seluruh Indonesia sekaligus. Gunakan [rencana cakupan wilayah Indonesia](./INDONESIA_REGION_PLAN.md) sebagai rancangan perencanaan, bukan izin implementasi otomatis.
+**Pekerjaan:** gunakan halaman Nusantara yang ada; tetapkan snapshot/coverage sumber, pisahkan fakta resmi/OSM/estimasi/artistik, ukur peta/performanya, dan perbaiki pengalaman visual yang diprioritaskan. Pertahankan koordinat dan footprint data sumber yang disetujui. Detail tanpa tag tetap diberi label estimasi. Pilih satu area terukur, bukan seluruh Indonesia sekaligus. Gunakan [rencana cakupan wilayah Indonesia](./INDONESIA_REGION_PLAN.md) dan [register sumber data Jakarta](./DATA_SOURCE_REGISTER.md) sebagai rancangan perencanaan, bukan izin implementasi otomatis.
 
-**Gate:** sumber, lisensi, timestamp, coverage dan batas data terlihat; kontrol, kamera, collision dan perangkat sasaran diuji; performa memiliki baseline; avatar/detail visual tidak merusak fitur lama.
+**Gate:** sumber, lisensi, timestamp, coverage dan batas data terlihat; kontrol, kamera, collision dan perangkat sasaran diuji; performa memiliki baseline. Integrasi avatar manusia ditunda dan bukan bagian tahap ini.
 
 ## Tahap 3 - Identitas, persistence, dan satu wilayah online
 

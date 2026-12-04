@@ -17,6 +17,24 @@ POI dibaca dari [jakarta-pois.json](../game/public/data/jakarta-pois.json), buka
 
 Mode pesisir memakai titik awal Ancol tetapi menggunakan file POI Jakarta yang sama. HUD saat ini memberi keterangan cakupan yang dapat terbaca sebagai Jakarta Pusat; label cakupan harus diperjelas sebelum data dipakai untuk mengklaim wilayah tertentu.
 
+## Prinsip sumber data per negara
+
+Setiap wilayah di setiap negara harus mengikuti data resmi pemerintah negara tersebut. Urutan prioritas sumber untuk produk adalah:
+
+1. **Data resmi pemerintah negara/wilayah itu** sebagai acuan utama untuk nama, kode, batas administratif, dan tema resmi yang tersedia.
+2. **OSM** sebagai pelengkap detail geometri/POI yang tidak tersedia atau kurang rinci pada sumber resmi, setelah lisensi dan atribusinya diperiksa.
+3. **Estimasi dan aset artistik** hanya untuk celah yang tersisa; tandai sebagai `estimated` atau `artistic`, jangan tampilkan sebagai data resmi atau kondisi lapangan.
+
+Urutan ini adalah prinsip target, bukan klaim bahwa coverage resmi setiap negara sudah tersedia. Nama/kode/batas harus berasal dari sumber yurisdiksi yang berwenang dan berversi. Sumber resmi tetap memerlukan pemeriksaan lisensi, izin pemakaian di game publik, dan izin distribusi lintas negara. Untuk data geospasial BIG dalam hubungan luar negeri—termasuk transaksi bisnis internasional—persetujuan BIG perlu diperoleh sebelum penyebarluasan; lihat berita [ANTARA, 3 Desember 2026](https://www.antaranews.com/berita/5895407/big-luncurkan-sistem-penyebarluasan-data-geospasial-ke-luar-negeri).
+
+Integrasi avatar manusia ke Nusantara ditunda atas arahan pemilik proyek. Perencanaan wilayah ini tidak mengizinkan pengerjaan avatar.
+
+### Kode wilayah dan pembaruan sumber
+
+Untuk setiap negara, simpan nama resmi, kode negara, tingkat administrasi, kode/nama wilayah, batas, dan tanggal efektif dari sumber pemerintah negara tersebut. ID internal yang stabil harus terpisah dari kode administratif yang dapat berubah. Setiap layer menyimpan pemilik, ID/judul dataset, URL, versi, tanggal pengambilan/publikasi, CRS/datum, lisensi, atribusi, persetujuan, checksum, serta kelas provenance. Jangan menyalin kode/nama antarnegara atau menganggap kode lama berlaku setelah perubahan batas.
+
+Pembaruan sumber masuk ke staging sebagai snapshot immutable. Bandingkan penambahan/penghapusan fitur, perubahan nama/kode/geometri, CRS, lisensi, dan tanggal efektif; siapkan crosswalk kode lama–baru; lalu validasi sampel koordinat serta dampak rendering/game. Setelah review dan persetujuan, terbitkan versi region baru dengan manifest, invalidasi cache yang terukur, audit trail, dan rollback ke versi sebelumnya. Jangan menimpa data aktif atau mencampur batas dari versi berbeda dalam satu transaksi. Rincian rencana Jakarta ada di [register sumber data](./DATA_SOURCE_REGISTER.md).
+
 ### Snapshot Godot pembanding
 
 `godot/nusantara-prototype/` memiliki snapshot OSM area Sarinah-Thamrin tersendiri, bukan data runtime web. Metadata file `data/jakarta-sarinah.json` mencatat pengambilan `2026-12-04T03:37:13Z`, bbox sekitar 1,3 x 1,2 km, dan:
@@ -69,3 +87,5 @@ render_method, data_version
 5. Verifikasi setiap area pertama dengan sampel terukur, atribusi, inspeksi visual, dan uji performa pada perangkat target.
 
 Belum ada data seluruh Indonesia atau seluruh negara, sistem validasi lapangan, atau feed real-time lalu lintas/cuaca yang terhubung ke dunia Nusantara. Pembagian wilayah, kandidat sumber, dan pipeline Jakarta sebagai templat direncanakan dalam [rencana cakupan wilayah Indonesia](./INDONESIA_REGION_PLAN.md); dokumen itu tidak menambah coverage maupun mengklaim data baru tersedia.
+
+Metadata dan status izin sumber Jakarta yang ditinjau tercatat di [register sumber data](./DATA_SOURCE_REGISTER.md). Perubahan negara/wilayah harus mengikuti alur versi dan penggantian sumber yang dijelaskan di sana.

@@ -35,13 +35,13 @@ Pembagian penyimpanan dan streaming tidak harus sama dengan pembagian provinsi. 
 
 ## 2. Sumber data dan aturan provenance
 
-Pilih sumber per kelas fitur; jangan mengasumsikan satu portal mencakup atau mengizinkan semua penggunaan. Ketersediaan endpoint, versi, syarat unduh, atribusi, cache, modifikasi, dan redistribusi wajib diperiksa sebelum suatu sumber masuk ke build atau deployment.
+Ikuti [register sumber data Jakarta](./DATA_SOURCE_REGISTER.md) untuk dataset yang telah diperiksa. Urutan prioritas tiap negara adalah data resmi pemerintah negara itu, OSM sebagai pelengkap detail, lalu estimasi/aset artistik hanya untuk celah dan wajib diberi label. Jangan mengasumsikan satu portal mencakup atau mengizinkan semua penggunaan. Ketersediaan endpoint, versi, syarat unduh, atribusi, cache, modifikasi, dan redistribusi wajib diperiksa sebelum suatu sumber masuk ke build atau deployment.
 
 | Kebutuhan | Sumber yang dipertimbangkan | Batas dan pemeriksaan wajib |
 |---|---|---|
 | Batas wilayah dan referensi geospasial | Badan Informasi Geospasial (BIG) dan produk/data administratif pemerintah yang relevan; gunakan kode/nama administratif resmi yang berlaku | Pilih dataset dan skala yang sesuai; rekam tanggal, CRS/datum, versi, pemilik, syarat akses dan redistribusi. Jangan menurunkan batas resmi hanya dari peta web. |
 | Jalan, footprint bangunan, POI, fasilitas dan transit | OpenStreetMap (OSM) untuk cakupan detail yang tersedia | OSM adalah kontribusi komunitas, bukan survei lapangan atau otomatis data pemerintah. Ikuti ODbL, atribusi, dan kewajiban berbagi-alike yang relevan; simpan snapshot/query dan tanggal. Kelengkapan berbeda per lokasi. |
-| Dataset kota Jakarta | Jakarta Open Data dan publikasi instansi pemilik data | Setiap dataset perlu pemeriksaan pemilik, metadata, tanggal, lisensi, cakupan, serta batas pemakaian sendiri. Jangan menganggap semua file pada portal memiliki izin redistribusi yang sama. |
+| Dataset kota Jakarta | [Satu Data Jakarta](https://satudata.jakarta.go.id/) dan publikasi instansi pemilik data | Setiap dataset perlu pemeriksaan pemilik, metadata, tanggal, lisensi, cakupan, serta batas pemakaian sendiri. Jangan menganggap semua file pada portal memiliki izin redistribusi yang sama. |
 | Populasi dan konteks sosial-ekonomi | Badan Pusat Statistik (BPS), pada tingkat agregat wilayah dan periode yang tersedia | Gunakan statistik agregat untuk konteks simulasi; jangan mengambil atau menyimpulkan identitas/perilaku individu. Simpan unit, periode referensi, dan metode agregasi. |
 | Elevasi dan tutupan lahan | Produk BIG yang sesuai; ESA WorldCover sebagai pelengkap global | ESA WorldCover menyediakan produk 2020/2021 resolusi 10 m; versi/tahun bukan kondisi saat ini. Periksa lisensi produk, resolusi, akurasi, datum, dan kesesuaian sebelum dipakai untuk detail kota. |
 | Cuaca dan peringatan | Data Terbuka BMKG | Feed atau prakiraan harus diberi waktu berlaku dan sumber; jangan menyajikan data terlambat sebagai kondisi langsung. Tentukan apakah game memakai data historis, prakiraan, atau cuaca fiktif. |
@@ -49,9 +49,9 @@ Pilih sumber per kelas fitur; jangan mengasumsikan satu portal mencakup atau men
 
 Tautan referensi awal:
 
-- [BIG](https://www.big.go.id/) dan [pemberitahuan BIG tentang persetujuan penyebarluasan data geospasial ke luar negeri](https://www.big.go.id/news/2026/12/02/big-luncurkan-aplikasi-persetujuan-penyebarluasan-data-geospasial-ke-luar-negeri) — periksa kebutuhan persetujuan dan aturan sebelum mendistribusikan data geospasial lintas negara; jangan menganggap semua data dapat dipublikasikan bebas.
+- [ANTARA, 3 Desember 2026: BIG luncurkan sistem penyebarluasan data geospasial ke luar negeri](https://www.antaranews.com/berita/5895407/big-luncurkan-sistem-penyebarluasan-data-geospasial-ke-luar-negeri) — penyebarluasan data geospasial BIG dalam hubungan luar negeri, termasuk transaksi bisnis internasional, perlu persetujuan BIG. Periksa persetujuan dan kewajiban dataset sebelum rilis publik/lintas negara; jangan menganggap semua data dapat dipublikasikan bebas.
 - [OpenStreetMap copyright dan lisensi](https://www.openstreetmap.org/copyright) — ODbL, atribusi, dan panduan penggunaan data.
-- [Jakarta Open Data](https://data.jakarta.go.id/) dan [BPS](https://www.bps.go.id/) — portal kandidat; ketersediaan dataset dan syaratnya harus diperiksa satu per satu.
+- [Satu Data Jakarta](https://satudata.jakarta.go.id/) dan [BPS](https://www.bps.go.id/) — portal kandidat; ketersediaan dataset dan syaratnya harus diperiksa satu per satu.
 - [Data Terbuka BMKG](https://data.bmkg.go.id/) — prakiraan, gempabumi, dan peringatan dini yang tersedia.
 - [InaRISK BNPB](https://inarisk.bnpb.go.id/) — kandidat referensi risiko bencana; validasi metadata dan ketentuan layer sebelum integrasi.
 - [ESA WorldCover: akses data](https://esa-worldcover.org/en/data-access) — produk land-cover 2020/2021; bukan data detail bangunan atau kondisi real-time.
@@ -95,12 +95,12 @@ Pipeline berikut adalah rancangan. Ia tidak mengubah alur Nusantara yang sekaran
 
 Prioritaskan kesan dunia yang hidup melalui detail konsisten, bukan kepadatan objek tanpa dasar. Urutan visual pilot:
 
-1. **Bentuk kota dan skala:** pertahankan footprint/posisi OSM yang tersedia; samakan tinggi kamera, skala jalan, gedung, trotoar, dan horizon. Tinggi tanpa tag tetap estimasi.
+1. **Bentuk kota dan skala:** utamakan footprint/posisi dari sumber resmi yang sudah disetujui; OSM hanya melengkapi bagian yang tidak tersedia. Samakan tinggi kamera, skala jalan, gedung, trotoar, dan horizon. Tinggi tanpa tag tetap estimasi.
 2. **Arsitektur:** variasikan tipe bangunan menurut kelas/tag dan konteks kawasan; tambah fasad, jendela, balkon/kanopi, atap, signage, AC dan detail kecil sebagai aset prosedural/artistik yang tidak mengubah footprint. Hindari duplikasi pola yang kentara.
 3. **Jalan dan ruang publik:** tingkatkan material aspal, marka, trotoar, curb, drainase, zebra crossing dan halte secara bertahap. Detail fasilitas jalan hanya disebut data nyata jika memang bersumber; jika tidak, label sebagai estimasi atau aset artistik.
 4. **Vegetasi dan air:** ikuti geometri landcover/air yang tersedia; batasi jumlah foliage menurut LOD dan perangkat. Spesies, kerapatan, shoreline detail, serta kondisi musiman adalah estimasi kecuali ada sumber yang sesuai.
 5. **Cahaya dan atmosfer:** mulai dari pencahayaan matahari, palet material yang konsisten, kabut/jarak pandang, dan bayangan terukur. Ambient occlusion, pantulan, hujan, dan siklus siang-malam ditambahkan hanya bila budget GPU dan lisensi/aset mendukung.
-6. **Manusia dan mobilitas:** evaluasi model manusia 3D yang lisensinya kompatibel dengan game web; pertahankan kontrol serta collision pemain. Animasi, NPC, kendaraan dan traffic adalah simulasi kecuali feed/data otoritatif secara khusus tersedia.
+6. **Mobilitas:** kendaraan dan traffic adalah simulasi kecuali feed/data otoritatif secara khusus tersedia. Integrasi avatar manusia ditunda atas arahan pemilik proyek dan tidak termasuk pekerjaan tahap ini.
 7. **Suara dan detail interaktif:** rencanakan ambience lokal dan interaksi sederhana setelah sumber audio, aksesibilitas, moderasi, serta biaya performa ditinjau.
 
 Jangan menyalin model, tekstur, karakter, misi, signage atau aset berhak cipta dari GTA. Gunakan aset original atau berlisensi yang terdokumentasi.
