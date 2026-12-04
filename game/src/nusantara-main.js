@@ -13,6 +13,7 @@ import { makeAsphaltMaterial } from './road-surface.js';
 import { createHotelNetwork, parseHotelParam } from './nusantara-hotel.js';
 import { createHotelRoads, createRouteRibbon } from './nusantara-hotel-roads.js';
 import { planRoute, routeGaps } from './nusantara-hotel-route.js';
+import { createQualityGovernor, QUALITY_PROFILES, settingsForProfile } from './quality.js';
 
 // Mode pesisir memakai titik Pantai Laguna dari OSM; mode utama tetap Sarinah–Thamrin.
 const isCoastPreview = new URLSearchParams(location.search).get('area') === 'pesisir';
@@ -40,23 +41,33 @@ const positionEl = document.getElementById('position');
 const nearbyNoteEl = document.getElementById('nearby-note');
 const nearbyListEl = document.getElementById('nearby-list');
 const loadingEl = document.getElementById('loading');
+const qualitySelect = document.getElementById('quality-profile');
+const qualityGovernor = createQualityGovernor({
+  deviceRatio: window.devicePixelRatio || 1,
+  cap: QUALITY_PROFILES.WEB.cap,
+  floor: QUALITY_PROFILES.WEB.tier,
+});
+let selectedQualityProfile = qualitySelect.value;
+let activeQuality = settingsForProfile(selectedQualityProfile, window.devicePixelRatio || 1, qualityGovernor.tier);
 document.getElementById('area-name').textContent = START_AREA.name;
 document.getElementById('area-description').textContent = START_AREA.description;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9ec5e8);
-const desktopView = innerWidth >= 1200;
-scene.fog = new THREE.Fog(0x9ec5e8, 600, desktopView ? 10000 : 2200);
+const FOG_FAR_BY_TIER = [10000, 8000, 4500, 2200];
+scene.fog = new THREE.Fog(0x9ec5e8, 600, FOG_FAR_BY_TIER[activeQuality.tier]);
 
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 1, 20000);
 const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setPixelRatio(activeQuality.ratio);
 renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = activeQuality.shadows;
 rootEl.appendChild(renderer.domElement);
 
 scene.add(new THREE.AmbientLight(0xffffff, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.4);
 sun.position.set(200, 400, 150);
+sun.castShadow = activeQuality.shadows;
 scene.add(sun);
 
 // Pemain: avatar sederhana (pengganti sementara; avatar NIKORA menyusul).
@@ -78,7 +89,7 @@ const geo = new ThreeGeoPlay(scene, camera, renderer, {
   tileUrl: TILE_URL,
   originLatLon: ORIGIN,
   zoomLevel: 14,
-  renderDistance: desktopView ? 5 : 3,
+  renderDistance: activeQuality.renderDistance,
   unitsPerMeter: 1, // 1 satuan dunia = 1 meter
   // Library menggambar "lantai tak terlihat" (bidang kedalaman) selebar (2·renderDistance+1) tile,
   // ±7 km di HP, hanya dari 2 segitiga. Kedalamannya dibulatkan GPU HP dengan galat lebih besar dari
@@ -87,6 +98,18 @@ const geo = new ThreeGeoPlay(scene, camera, renderer, {
   // Kita tidak butuh lantai itu: tidak ada yang berada di bawah tanah, dan latar langit memakai scene.background.
   occludeBelowGround: false,
 });
+function applyQualityProfile(name, tier = qualityGovernor.tier) {
+  const next = settingsForProfile(name, window.devicePixelRatio || 1, tier);
+  selectedQualityProfile = name;
+  activeQuality = next;
+  renderer.setPixelRatio(next.ratio);
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = next.shadows;
+  sun.castShadow = next.shadows;
+  scene.fog.far = FOG_FAR_BY_TIER[next.tier];
+  geo.getMapConfig().set({ renderDistance: next.renderDistance });
+}
+qualitySelect.addEventListener('change', () => applyQualityProfile(qualitySelect.value));
 const mapStyle = geo.getMapStyle();
 mapStyle.backgroundLayer.material.color.setHex(0x858984);
 mapStyle.buildingLayer.isVisible = false;
@@ -231,7 +254,10 @@ canvas.addEventListener('wheel', (e) => {
 
 // --- Masukan: keyboard + joystick layar ---
 const keys = new Set();
-addEventListener('keydown', (e) => keys.add(e.code));
+addEventListener('keydown', (e) => {
+  if (e.target === qualitySelect) return;
+  keys.add(e.code);
+});
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 
@@ -337,6 +363,10 @@ function updateNearby() {
 
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.1);
+  if (selectedQualityProfile === 'WEB') {
+    const changed = qualityGovernor.tick(performance.now());
+    if (changed) applyQualityProfile('WEB', qualityGovernor.tier);
+  }
 
   let fwd = jy;
   let right = jx;
