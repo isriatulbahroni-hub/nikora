@@ -46,7 +46,7 @@ const ROAD_ALIASES = {
   steps: 'path',
 };
 
-const LANDCOVER_RULES = {
+export const LANDCOVER_RULES = {
   forest: { density: 1 / 180, species: 'forest' },
   wood: { density: 1 / 180, species: 'forest' },
   park: { density: 1 / 280, species: 'broadleaf' },
