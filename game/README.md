@@ -30,6 +30,8 @@ Jalankan server Vite dari folder `game`, lalu buka `http://localhost:5173/nusant
 
 Data POI dapat diperbarui dengan `node tools/fetch-jakarta-pois.mjs` dari root repo. Sumber dan tanggal snapshot tercatat di metadata JSON; atribusi OpenStreetMap ditampilkan di halaman. Ini masih satu area uji di Jakarta, bukan peta lengkap Indonesia, dan belum memiliki pekerjaan, pertanian, rumah, atau multiplayer.
 
+Prototipe pembanding Godot yang terpisah tersedia di [`godot/nusantara-prototype`](../godot/nusantara-prototype/README.md); game web tetap menjadi proyek utama sampai hasil perbandingan disetujui.
+
 ## NIKORA Wedding Villa (`/villa.html`)
 
 Dunia jelajah berdasarkan desain NIKORA Wedding Villa: aula pernikahan dengan pelaminan dan 180 kursi, kolam dengan jembatan, taman air mancur, restoran & kafe, dapur, spa, main suite, bridal room, lobby, koridor dengan 8 kamar tamu, dan parkiran. Pemain berjalan masuk ke semua ruangan lewat pintu; dinding, kolam, dan perabot menghalangi jalan. Kontrol: WASD/panah (atau joystick di layar sentuh), scroll untuk zoom. Ada minimap dan label lokasi.
