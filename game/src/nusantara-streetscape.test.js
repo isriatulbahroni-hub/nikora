@@ -29,6 +29,28 @@ test('crosswalks appear only at a connected, non-parallel OSM road endpoint', ()
   assert.ok(data.positions.length > 0);
 });
 
+test('a road\'s sidewalk is not drawn over the asphalt of a road that crosses it', () => {
+  // secondary membentang di sumbu x (lebar 15 m), minor memotongnya di x = 0 (lebar 9 m, tepi aspal di |x| = 4,5)
+  const data = buildStreetscapeData([
+    road({ class: 'secondary' }, [-50, 0, 50, 0]),
+    road({ class: 'minor' }, [0, -50, 0, 50]),
+  ]);
+  const SIDEWALK_Y = 0.07;
+  let onCrossingAsphalt = 0;
+  let sidewalkVertices = 0;
+  for (let i = 0; i < data.positions.length; i += 3) {
+    if (Math.abs(data.positions[i + 1] - SIDEWALK_Y) > 1e-6) continue;
+    sidewalkVertices++;
+    const x = data.positions[i];
+    const z = data.positions[i + 2];
+    // di luar badan jalan secondary (|z| > 7,5) tetapi di dalam aspal jalan minor yang memotongnya
+    if (Math.abs(x) < 4.5 && Math.abs(z) > 7.5 && Math.abs(z) < 20) onCrossingAsphalt++;
+  }
+
+  assert.ok(sidewalkVertices > 0, 'trotoar tetap digambar di sepanjang jalan');
+  assert.equal(onCrossingAsphalt, 0);
+});
+
 test('LOW streetlights are sparse and HIGH adds detail without shadows', () => {
   const data = buildStreetscapeData([road({ class: 'minor' }, [0, 0, 300, 0])]);
   const low = buildStreetlightPositions(data.lampRoads, 1, 3);
