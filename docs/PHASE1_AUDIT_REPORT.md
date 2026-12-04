@@ -1,5 +1,7 @@
 # ORBIT — Laporan Audit Fase 1
 
+> Snapshot historis 11-12 Okt 2026; bukan status repository terkini. Lihat [audit proyek terkini](./EXISTING_PROJECT_AUDIT.md) per 4 Des 2026 untuk kondisi yang telah diverifikasi.
+
 > Status: **draft untuk review pemilik**. Gate Fase 1 belum disetujui. Dokumen ini hanya mencatat apa yang diverifikasi; tidak menyatakan gate lulus.
 
 > **Pembaruan 2026-10-12 (commit dasar `523ce8f`):** isi di bawah adalah audit awal 2026-10-11 dan sebagian sudah usang.
