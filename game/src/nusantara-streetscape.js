@@ -5,12 +5,17 @@ const SIDEWALK_CLASSES = new Set(['primary', 'secondary', 'tertiary', 'minor', '
 const STREETLIGHT_SPACING_METERS = [28, 45, 65, 95];
 const SIDEWALK_WIDTH_METERS = 1.2;
 const CURB_WIDTH_METERS = 0.15;
+// Trotoar dipotong per ruas sependek ini supaya bagian yang jatuh di atas jalan lain bisa dibuang.
+const SIDEWALK_PIECE_METERS = 3;
+// Jarak tambahan (m) dari tepi aspal jalan lain: trotoar di dalam jarak ini dianggap menimpa jalan itu.
+const ROAD_CLEARANCE_METERS = 0.3;
+const ROAD_INDEX_CELL_METERS = 40;
 
 const DETAIL_RGB = Object.freeze({
   sidewalk: colorComponents(0x8e8d82),
   curb: colorComponents(0x797a72),
   curbFace: colorComponents(0x565e59),
-  crosswalk: colorComponents(0xb7b5aa),
+  crosswalk: colorComponents(0xe8e6dc),
 });
 
 function colorComponents(hex) {
@@ -85,6 +90,58 @@ function endpointKey(point) {
   return `${Math.round(point[0] * 2)},${Math.round(point[1] * 2)}`;
 }
 
+function distanceToSegmentSquared(x, z, a, b) {
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  const lengthSquared = dx * dx + dz * dz;
+  const t = lengthSquared ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / lengthSquared)) : 0;
+  const px = a[0] + t * dx;
+  const pz = a[1] + t * dz;
+  return (x - px) ** 2 + (z - pz) ** 2;
+}
+
+/**
+ * Indeks ruas jalan per sel: dipakai untuk memeriksa apakah sebuah titik jatuh di atas aspal jalan LAIN.
+ * Tanpa ini trotoar, tepi jalan, dan zebra cross dari satu jalan digambar menimpa jalan yang memotongnya,
+ * sehingga tampak seperti pita krem yang membelah aspal di setiap persimpangan.
+ */
+function createRoadIndex(roads, unitsPerMeter) {
+  const cell = ROAD_INDEX_CELL_METERS * unitsPerMeter;
+  const grid = new Map();
+  for (const road of roads) {
+    const reach = (road.roadWidth / 2 + ROAD_CLEARANCE_METERS) * unitsPerMeter;
+    for (let i = 0; i + 1 < road.points.length; i++) {
+      const a = road.points[i];
+      const b = road.points[i + 1];
+      const segment = { id: road.id, a, b, reachSquared: reach * reach };
+      const minX = Math.floor((Math.min(a[0], b[0]) - reach) / cell);
+      const maxX = Math.floor((Math.max(a[0], b[0]) + reach) / cell);
+      const minZ = Math.floor((Math.min(a[1], b[1]) - reach) / cell);
+      const maxZ = Math.floor((Math.max(a[1], b[1]) + reach) / cell);
+      for (let cx = minX; cx <= maxX; cx++) {
+        for (let cz = minZ; cz <= maxZ; cz++) {
+          const key = `${cx},${cz}`;
+          const list = grid.get(key);
+          if (list) list.push(segment);
+          else grid.set(key, [segment]);
+        }
+      }
+    }
+  }
+  return {
+    /** Titik (x, z) ada di atas aspal jalan selain `ownId`? Jalan yang ada di `ignoreIds` juga diabaikan. */
+    covers(x, z, ownId, ignoreIds = null) {
+      const list = grid.get(`${Math.floor(x / cell)},${Math.floor(z / cell)}`);
+      if (!list) return false;
+      for (const segment of list) {
+        if (segment.id === ownId || (ignoreIds && ignoreIds.has(segment.id))) continue;
+        if (distanceToSegmentSquared(x, z, segment.a, segment.b) < segment.reachSquared) return true;
+      }
+      return false;
+    },
+  };
+}
+
 function addCrosswalk(positions, colors, endpoint, tangent, roadWidth, unitsPerMeter) {
   const stripes = 5;
   const centerDistance = roadWidth / 2 + 1.8;
@@ -111,8 +168,9 @@ export function buildStreetscapeData(features, unitsPerMeter = 1) {
   const endpoints = new Map();
   let sidewalkRoads = 0;
   let crosswalkCount = 0;
-  let roadId = 0;
 
+  // Langkah 1: kumpulkan semua jalan di permukaan tanah (jembatan dan terowongan dilewati) dan beri nomor.
+  const roads = [];
   for (const feature of features) {
     if (feature.type !== 'line') continue;
     const properties = feature.properties || {};
@@ -120,54 +178,80 @@ export function buildStreetscapeData(features, unitsPerMeter = 1) {
     const roadClass = roadClassForFeature(properties);
     const roadWidth = ROAD_WIDTHS_METERS[roadClass];
     if (!roadClass || !roadWidth) continue;
-
     for (const flat of feature.geometry || []) {
       const points = readPoints(flat);
       if (points.length < 2) continue;
-      const id = roadId++;
-      if (SIDEWALK_CLASSES.has(roadClass) && properties.sidewalk !== 'no') {
-        sidewalkRoads++;
-        for (let i = 0; i + 1 < points.length; i++) {
-          const a = points[i];
-          const b = points[i + 1];
+      roads.push({ id: roads.length, points, roadClass, roadWidth, properties });
+    }
+  }
+  const roadIndex = createRoadIndex(roads, unitsPerMeter);
+  const pieceLength = SIDEWALK_PIECE_METERS * unitsPerMeter;
+
+  // Langkah 2: trotoar dan tepi jalan, hanya di tempat yang bukan aspal jalan lain.
+  for (const road of roads) {
+    const { id, points, roadClass, roadWidth, properties } = road;
+    if (SIDEWALK_CLASSES.has(roadClass) && properties.sidewalk !== 'no') {
+      sidewalkRoads++;
+      const edge = roadWidth / 2;
+      for (let i = 0; i + 1 < points.length; i++) {
+        const segmentStart = points[i];
+        const segmentEnd = points[i + 1];
+        const dx = segmentEnd[0] - segmentStart[0];
+        const dz = segmentEnd[1] - segmentStart[1];
+        const length = Math.hypot(dx, dz);
+        if (length < 0.01) continue;
+        const nx = -dz / length;
+        const nz = dx / length;
+        const pieces = Math.max(1, Math.ceil(length / pieceLength));
+        for (let k = 0; k < pieces; k++) {
+          const t0 = k / pieces;
+          const t1 = (k + 1) / pieces;
+          const a = [segmentStart[0] + dx * t0, segmentStart[1] + dz * t0];
+          const b = [segmentStart[0] + dx * t1, segmentStart[1] + dz * t1];
+          const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
           for (const side of [-1, 1]) {
-            const edge = roadWidth / 2;
             const curbCenter = side * (edge + CURB_WIDTH_METERS / 2);
             const curbOuterEdge = side * (edge + CURB_WIDTH_METERS);
             const sidewalkCenter = side * (edge + CURB_WIDTH_METERS + SIDEWALK_WIDTH_METERS / 2);
+            const sidewalkX = mid[0] + nx * sidewalkCenter * unitsPerMeter;
+            const sidewalkZ = mid[1] + nz * sidewalkCenter * unitsPerMeter;
+            const curbX = mid[0] + nx * curbCenter * unitsPerMeter;
+            const curbZ = mid[1] + nz * curbCenter * unitsPerMeter;
+            if (roadIndex.covers(sidewalkX, sidewalkZ, id) || roadIndex.covers(curbX, curbZ, id)) continue;
             addQuad(positions, colors, a, b, curbCenter, CURB_WIDTH_METERS, 0.13, unitsPerMeter, DETAIL_RGB.curb);
             addCurbFace(positions, colors, a, b, curbOuterEdge, 0.02, 0.13, unitsPerMeter, DETAIL_RGB.curbFace);
             addQuad(positions, colors, a, b, sidewalkCenter, SIDEWALK_WIDTH_METERS, 0.07, unitsPerMeter, DETAIL_RGB.sidewalk);
           }
         }
       }
+    }
 
-      if (SIDEWALK_CLASSES.has(roadClass)) {
-        lampRoads.push({ points, roadWidth });
-        const start = points[0];
-        const startLength = Math.hypot(points[1][0] - start[0], points[1][1] - start[1]);
-        const end = points[points.length - 1];
-        const beforeEnd = points[points.length - 2];
-        const endLength = Math.hypot(beforeEnd[0] - end[0], beforeEnd[1] - end[1]);
-        if (startLength > 0.01) {
-          const entry = { id, point: start, tangent: [(points[1][0] - start[0]) / startLength, (points[1][1] - start[1]) / startLength], roadWidth };
-          const key = endpointKey(start);
-          endpoints.set(key, [...(endpoints.get(key) || []), entry]);
-        }
-        if (endLength > 0.01) {
-          const entry = { id, point: end, tangent: [(beforeEnd[0] - end[0]) / endLength, (beforeEnd[1] - end[1]) / endLength], roadWidth };
-          const key = endpointKey(end);
-          endpoints.set(key, [...(endpoints.get(key) || []), entry]);
-        }
+    if (SIDEWALK_CLASSES.has(roadClass)) {
+      lampRoads.push({ points, roadWidth });
+      const start = points[0];
+      const startLength = Math.hypot(points[1][0] - start[0], points[1][1] - start[1]);
+      const end = points[points.length - 1];
+      const beforeEnd = points[points.length - 2];
+      const endLength = Math.hypot(beforeEnd[0] - end[0], beforeEnd[1] - end[1]);
+      if (startLength > 0.01) {
+        const entry = { id, point: start, tangent: [(points[1][0] - start[0]) / startLength, (points[1][1] - start[1]) / startLength], roadWidth };
+        const key = endpointKey(start);
+        endpoints.set(key, [...(endpoints.get(key) || []), entry]);
+      }
+      if (endLength > 0.01) {
+        const entry = { id, point: end, tangent: [(beforeEnd[0] - end[0]) / endLength, (beforeEnd[1] - end[1]) / endLength], roadWidth };
+        const key = endpointKey(end);
+        endpoints.set(key, [...(endpoints.get(key) || []), entry]);
       }
     }
   }
 
+  // Langkah 3: zebra cross di ujung jalan yang tersambung ke jalan lain, bukan di tengah aspal jalan ketiga.
   for (const entries of endpoints.values()) {
     const distinctRoads = new Map(entries.map((entry) => [entry.id, entry]));
-    const roads = [...distinctRoads.values()];
-    if (roads.length < 2) continue;
-    const candidates = roads.filter((road) => roads.some((other) => {
+    const joined = [...distinctRoads.values()];
+    if (joined.length < 2) continue;
+    const candidates = joined.filter((road) => joined.some((other) => {
       if (other.id === road.id) return false;
       const dot = Math.abs(road.tangent[0] * other.tangent[0] + road.tangent[1] * other.tangent[1]);
       return dot < 0.92;
@@ -175,6 +259,11 @@ export function buildStreetscapeData(features, unitsPerMeter = 1) {
     if (!candidates.length) continue;
     const minWidth = Math.min(...candidates.map((road) => road.roadWidth));
     const crossingRoad = candidates.find((road) => road.roadWidth === minWidth);
+    const centerDistance = (crossingRoad.roadWidth / 2 + 1.8) * unitsPerMeter;
+    const crossingX = crossingRoad.point[0] + crossingRoad.tangent[0] * centerDistance;
+    const crossingZ = crossingRoad.point[1] + crossingRoad.tangent[1] * centerDistance;
+    const ignore = new Set(joined.map((road) => road.id));
+    if (roadIndex.covers(crossingX, crossingZ, crossingRoad.id, ignore)) continue;
     addCrosswalk(positions, colors, crossingRoad.point, crossingRoad.tangent, crossingRoad.roadWidth, unitsPerMeter);
     crosswalkCount++;
   }
