@@ -30,12 +30,12 @@ export function worldToHotel(frame, wx, wz) {
 // ---------------------------------------------------------------- jaringan
 /**
  * Gabungkan jalan hotel dan jalan OSM jadi satu jaringan.
- * nodes / osmNodes: { id: { x, z } } (dunia). edges: [[a, b, nama]] jalan hotel. links: [[a, b, nama]] jalan penghubung hotel <-> OSM.
+ * nodes / osmNodes: { id: { x, z } } (dunia). edges: [[a, b, nama]] jalan hotel. osmEdges: jalan OSM. links: [[a, b, nama]] jalan penghubung hotel <-> OSM.
  * Melempar galat bila ada ruas yang menunjuk simpul yang tidak ada, supaya jalan tidak terpotong tanpa disadari.
  */
-export function buildNetwork({ nodes, edges, osmNodes = {}, links = [] }) {
+export function buildNetwork({ nodes, edges, osmNodes = {}, osmEdges = [], links = [] }) {
   const all = { ...osmNodes, ...nodes };
-  const list = [...edges, ...links].map(([a, b, name]) => {
+  const list = [...edges, ...osmEdges, ...links].map(([a, b, name]) => {
     if (!all[a]) throw new Error(`Ruas "${name}" menunjuk simpul tidak dikenal: ${a}`);
     if (!all[b]) throw new Error(`Ruas "${name}" menunjuk simpul tidak dikenal: ${b}`);
     return Object.freeze([a, b, name]);
@@ -43,14 +43,19 @@ export function buildNetwork({ nodes, edges, osmNodes = {}, links = [] }) {
   return Object.freeze({ nodes: Object.freeze(all), edges: Object.freeze(list) });
 }
 
+// Daftar tetangga dihitung sekali per jaringan (jaringan beku): rute dihitung ulang tiap detik di dunia dengan puluhan ribu ruas OSM.
+const adjacencyCache = new WeakMap();
 function adjacency(network) {
+  const cached = adjacencyCache.get(network);
+  if (cached) return cached;
   const adj = new Map();
   for (const id of Object.keys(network.nodes)) adj.set(id, []);
-  for (const [a, b, name] of network.edges) {
+  network.edges.forEach(([a, b, name], i) => {
     const len = dist(network.nodes[a], network.nodes[b]);
-    adj.get(a).push({ to: b, len, name });
-    adj.get(b).push({ to: a, len, name });
-  }
+    adj.get(a).push({ to: b, len, name, i });
+    adj.get(b).push({ to: a, len, name, i });
+  });
+  adjacencyCache.set(network, adj);
   return adj;
 }
 
@@ -95,24 +100,54 @@ export function snapToNetwork(network, x, z) {
   return best;
 }
 
-function shortest(adj, from, to) {
+// Antrean prioritas biner kecil: [jarak, simpul].
+function heapPush(h, item) {
+  h.push(item);
+  let i = h.length - 1;
+  while (i > 0) {
+    const p = (i - 1) >> 1;
+    if (h[p][0] <= h[i][0]) break;
+    [h[p], h[i]] = [h[i], h[p]];
+    i = p;
+  }
+}
+function heapPop(h) {
+  const top = h[0];
+  const last = h.pop();
+  if (h.length) {
+    h[0] = last;
+    let i = 0;
+    for (;;) {
+      const l = 2 * i + 1;
+      const r = l + 1;
+      let m = i;
+      if (l < h.length && h[l][0] < h[m][0]) m = l;
+      if (r < h.length && h[r][0] < h[m][0]) m = r;
+      if (m === i) break;
+      [h[m], h[i]] = [h[i], h[m]];
+      i = m;
+    }
+  }
+  return top;
+}
+
+function shortest(neighbors, from, to) {
   const d = new Map([[from, 0]]);
   const prev = new Map();
-  const todo = new Set([from]);
   const done = new Set();
-  while (todo.size) {
-    let u = null;
-    for (const k of todo) if (u === null || d.get(k) < d.get(u)) u = k;
-    todo.delete(u);
+  const heap = [[0, from]];
+  while (heap.length) {
+    const [du, u] = heapPop(heap);
+    if (done.has(u)) continue;
     done.add(u);
     if (u === to) break;
-    for (const e of adj.get(u) ?? []) {
+    for (const e of neighbors(u)) {
       if (done.has(e.to)) continue;
-      const nd = d.get(u) + e.len;
+      const nd = du + e.len;
       if (!d.has(e.to) || nd < d.get(e.to)) {
         d.set(e.to, nd);
         prev.set(e.to, { from: u, name: e.name });
-        todo.add(e.to);
+        heapPush(heap, [nd, e.to]);
       }
     }
   }
@@ -137,20 +172,19 @@ export function planRoute(network, from, toId) {
   const snap = snapToNetwork(network, from.x, from.z);
   if (!snap) return null;
   const adj = adjacency(network);
-  adj.set('me', []);
-  const link = (p, q, len, name) => {
-    adj.get(p).push({ to: q, len, name });
-    adj.get(q).push({ to: p, len, name });
+  const [sa, sb, sname] = network.edges[snap.edge];
+  // ruas yang dipotong di titik pemain: dua potongan yang bertemu di 'me' (adjacency yang di-cache tidak diubah)
+  const meEdges = [
+    { to: sa, len: dist(network.nodes[sa], snap), name: sname },
+    { to: sb, len: dist(snap, network.nodes[sb]), name: sname },
+  ];
+  const neighbors = (u) => {
+    if (u === 'me') return meEdges;
+    const base = adj.get(u);
+    if (u !== sa && u !== sb) return base;
+    return [...base.filter((e) => e.i !== snap.edge), { to: 'me', len: dist(network.nodes[u], snap), name: sname }];
   };
-  network.edges.forEach(([a, b, name], i) => {
-    if (i !== snap.edge) return;
-    // ruas yang dipotong di titik pemain: dua potongan yang bertemu di 'me'
-    adj.get(a).splice(adj.get(a).findIndex((e) => e.to === b && e.name === name), 1);
-    adj.get(b).splice(adj.get(b).findIndex((e) => e.to === a && e.name === name), 1);
-    link(a, 'me', dist(network.nodes[a], snap), name);
-    link('me', b, dist(snap, network.nodes[b]), name);
-  });
-  const path = shortest(adj, 'me', toId);
+  const path = shortest(neighbors, 'me', toId);
   if (!path) return null;
   const xy = (id) => (id === 'me' ? snap : network.nodes[id]);
   const approach = snap.d > 2;

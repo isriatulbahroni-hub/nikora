@@ -149,18 +149,38 @@ geo.start();
 const landmarks = createLandmarks(scene, geo);
 
 // Hotel NIKORA di peta: Lingkar + empat lengan jalan dari peta hotel, dipasang di jangkar lat/lon (nusantara-hotel.js; geser lewat ?hotel=lat,lon,arah).
-// Tiang merah = ujung jalan hotel yang belum tersambung ke jalan OSM (jalan terpotong). Rute: ?tujuan=hotel|villa|hall|royal|masjid (garis biru dari posisi pemain).
-const hotel = createHotelNetwork((lat, lon) => geo.latLonToWorld(lat, lon), parseHotelParam(location.search));
-const hotelRoads = createHotelRoads(scene, hotel);
+// Graf jalan OSM sekitar hotel (data/hotel-roads.json, dibuat tools/fetch-hotel-roads.mjs) dimuat belakangan; tiap gerbang lalu disambung ke jalan OSM terdekat.
+// Tiang merah = gerbang yang masih jalan buntu (jalan terpotong). Rute: ?tujuan=hotel|villa|hall|royal|masjid (garis biru dari posisi pemain).
+const hotelLatLonToWorld = (lat, lon) => geo.latLonToWorld(lat, lon);
+const hotelAnchor = parseHotelParam(location.search);
+let hotel = createHotelNetwork(hotelLatLonToWorld, hotelAnchor);
+let hotelRoads = createHotelRoads(scene, hotel);
 const routeRibbon = createRouteRibbon(scene);
 const routeTarget = new URLSearchParams(location.search).get('tujuan');
-const APPROACH_MAX = 400; // m: lebih jauh dari ini dari jalan hotel, rute tidak digambar
+const APPROACH_MAX = 400; // m: lebih jauh dari ini dari jalan terdekat, rute tidak digambar
 const fmtMeters = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
-const hotelNote = hotel.deadEnds.length
-  ? `hotel: ${hotel.deadEnds.length} gerbang belum tersambung ke jalan OSM`
-  : 'hotel: semua gerbang tersambung';
+const describeHotel = (h) => (h.deadEnds.length
+  ? `${h.deadEnds.length} gerbang hotel belum tersambung ke jalan OSM`
+  : 'semua gerbang hotel tersambung ke jalan OSM');
+let hotelNote = `hotel: ${describeHotel(hotel)} (memuat jalan OSM…)`;
 let routeNote = '';
 let routeTimer = 99;
+fetch(`${import.meta.env.BASE_URL}data/hotel-roads.json`)
+  .then((res) => {
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  })
+  .then((data) => {
+    hotel = createHotelNetwork(hotelLatLonToWorld, hotelAnchor, { graph: data.graph });
+    hotelRoads.dispose();
+    hotelRoads = createHotelRoads(scene, hotel);
+    hotelNote = `hotel: ${describeHotel(hotel)}`;
+    routeTimer = 99; // hitung ulang rute dengan jaringan baru
+  })
+  .catch((e) => {
+    hotelNote = `hotel: ${describeHotel(hotel)} (data jalan OSM belum tersedia)`;
+    console.warn('[nusantara] jalan OSM hotel:', e.message);
+  });
 function updateRoute() {
   if (!routeTarget) return '';
   const node = hotel.nodeFor(routeTarget);
@@ -175,7 +195,7 @@ function updateRoute() {
   }
   if (r.approach && r.legs[0].len > APPROACH_MAX) {
     routeRibbon.clear();
-    return `jalan hotel ${fmtMeters(r.legs[0].len)} dari Anda, rute tidak digambar`;
+    return `jalan terdekat ${fmtMeters(r.legs[0].len)} dari Anda, rute tidak digambar`;
   }
   routeRibbon.set(r.pts);
   return `rute ke ${routeTarget}: ${fmtMeters(r.total)}${routeGaps(r) ? ' (ada sambungan putus!)' : ''}`;

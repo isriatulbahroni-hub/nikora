@@ -4,9 +4,13 @@ import * as THREE from 'three';
 import { HIGHWAY_SEGMENTS } from './highway.js';
 
 const ROAD_Y = 0.08;
+const CONNECTOR_WIDTH = 20; // m: lebar jalan penghubung gerbang -> jalan OSM
 const SHOW_DISTANCE = 2200 + 700; // jarak kabut Nusantara + setengah panjang jaringan hotel
 
-/** Aspal Lingkar dan keempat lengan (persegi panjang dari HIGHWAY_SEGMENTS, diputar ke bingkai hotel), plus tiang merah di tiap jalan buntu. */
+/**
+ * Aspal Lingkar dan keempat lengan (persegi panjang dari HIGHWAY_SEGMENTS, diputar ke bingkai hotel), jalan penghubung gerbang -> jalan OSM,
+ * plus tiang merah di tiap gerbang yang masih jalan buntu.
+ */
 export function createHotelRoads(scene, hotel) {
   const root = new THREE.Group();
   root.name = 'nusantara-hotel-roads';
@@ -14,10 +18,27 @@ export function createHotelRoads(scene, hotel) {
     color: 0x484b4f, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
   const positions = [];
+  const quad = (c) => { for (const i of [0, 1, 2, 0, 2, 3]) positions.push(c[i].x, ROAD_Y, c[i].z); };
   for (const seg of HIGHWAY_SEGMENTS) {
     const [x0, z0, x1, z1] = seg.rect;
-    const c = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => hotel.toWorld(x, z));
-    for (const i of [0, 1, 2, 0, 2, 3]) positions.push(c[i].x, ROAD_Y, c[i].z);
+    quad([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => hotel.toWorld(x, z)));
+  }
+  // Jalan penghubung: pita lurus dari ujung gerbang ke titik di jalan OSM, ujungnya diperpanjang setengah lebar supaya menutup sambungan.
+  const half = CONNECTOR_WIDTH / 2;
+  for (const { a, b } of hotel.connectors) {
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.01) continue;
+    const ux = dx / len;
+    const uz = dz / len;
+    const ax = a.x - ux * half;
+    const az = a.z - uz * half;
+    const bx = b.x + ux * half;
+    const bz = b.z + uz * half;
+    const nx = -uz * half;
+    const nz = ux * half;
+    quad([{ x: ax + nx, z: az + nz }, { x: ax - nx, z: az - nz }, { x: bx - nx, z: bz - nz }, { x: bx + nx, z: bz + nz }]);
   }
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
