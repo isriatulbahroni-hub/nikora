@@ -36,6 +36,9 @@ const WALK = 5; // m/detik
 const RUN = 11; // m/detik
 const RADIUS = 0.45; // jari-jari tubuh pemain untuk tabrakan (m)
 const BODY_TOP = 2; // parts bangunan yang dasarnya di atas ini bisa dilewati di bawahnya
+// Tingkat terendah pengatur kualitas adaptif: 2 = resolusi tidak jatuh di bawah 1x (tingkat 3 = 0,75x membuat fasad buram
+// dan tepi jalan bergerigi, seperti di hotel).
+const MAX_ADAPTIVE_TIER = 2;
 
 const rootEl = document.getElementById('nusantara-root');
 const statusEl = document.getElementById('status');
@@ -49,6 +52,7 @@ const qualityGovernor = createQualityGovernor({
   deviceRatio: window.devicePixelRatio || 1,
   cap: QUALITY_PROFILES.WEB.cap,
   floor: QUALITY_PROFILES.WEB.tier,
+  maxTier: MAX_ADAPTIVE_TIER,
 });
 let selectedQualityProfile = qualitySelect.value;
 let activeQuality = settingsForProfile(selectedQualityProfile, window.devicePixelRatio || 1, qualityGovernor.tier);
@@ -102,16 +106,24 @@ const geo = new ThreeGeoPlay(scene, camera, renderer, {
   // Kita tidak butuh lantai itu: tidak ada yang berada di bawah tanah, dan latar langit memakai scene.background.
   occludeBelowGround: false,
 });
+// Jarak muat peta hanya diubah bila memang berbeda: setiap perubahan memuat ulang kotak peta (jalan muncul/hilang di HP).
+let appliedRenderDistance = activeQuality.renderDistance;
 function applyQualityProfile(name, tier = qualityGovernor.tier) {
   const next = settingsForProfile(name, window.devicePixelRatio || 1, tier);
+  const ratioChanged = next.ratio !== activeQuality.ratio;
   selectedQualityProfile = name;
   activeQuality = next;
-  renderer.setPixelRatio(next.ratio);
-  renderer.setSize(innerWidth, innerHeight);
+  if (ratioChanged) {
+    renderer.setPixelRatio(next.ratio);
+    renderer.setSize(innerWidth, innerHeight);
+  }
   renderer.shadowMap.enabled = next.shadows;
   sun.castShadow = next.shadows;
   scene.fog.far = FOG_FAR_BY_TIER[next.tier];
-  geo.getMapConfig().set({ renderDistance: next.renderDistance });
+  if (next.renderDistance !== appliedRenderDistance) {
+    appliedRenderDistance = next.renderDistance;
+    geo.getMapConfig().set({ renderDistance: next.renderDistance });
+  }
   if (streetscape) streetscape.setTier(next.tier);
 }
 qualitySelect.addEventListener('change', () => applyQualityProfile(qualitySelect.value));
@@ -120,7 +132,12 @@ mapStyle.backgroundLayer.material.color.setHex(0x918d7a);
 mapStyle.buildingLayer.isVisible = false;
 applyLandUseColors(mapStyle.landUseLayer);
 applyLandCoverColors(mapStyle.landCoverLayer);
-const asphalt = makeAsphaltMaterial({ color: 0xc2c4c6, bumpScale: 0.12, anisotropy: 4 });
+// Anisotropi tinggi menjaga tekstur aspal tetap tajam di jalan yang membentang jauh (tidak berubah jadi bercak buram).
+const asphalt = makeAsphaltMaterial({
+  color: 0xc2c4c6,
+  bumpScale: 0.12,
+  anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
+});
 const roadEdge = new THREE.MeshBasicMaterial({ color: 0x202326 });
 for (const [name, width] of Object.entries(ROAD_WIDTHS_METERS)) {
   const road = mapStyle.transportationLayer.getTypeByName(name);
@@ -214,9 +231,13 @@ createPois(scene, geo, { url: `${import.meta.env.BASE_URL}data/jakarta-pois.json
   });
 
 // --- Kamera orbit (seret untuk memutar, roda untuk zoom) ---
+// Pitch awal lebih tinggi dan batas bawahnya dinaikkan: kamera tidak lagi menyapu rata di atas jalan, jadi
+// jalan terlihat dari atas dan tepi aspal yang jauh tidak berubah jadi garis bergerigi.
+const PITCH_MIN = 0.2;
+const PITCH_MAX = 1.4;
 let yaw = 0;
-let pitch = 0.45;
-let dist = 16;
+let pitch = 0.62;
+let dist = 14;
 let dragId = null;
 let lastX = 0;
 let lastY = 0;
@@ -231,7 +252,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   if (e.pointerId !== dragId) return;
   yaw -= (e.clientX - lastX) * 0.006;
-  pitch = THREE.MathUtils.clamp(pitch + (e.clientY - lastY) * 0.005, 0.05, 1.4);
+  pitch = THREE.MathUtils.clamp(pitch + (e.clientY - lastY) * 0.005, PITCH_MIN, PITCH_MAX);
   lastX = e.clientX;
   lastY = e.clientY;
 });
