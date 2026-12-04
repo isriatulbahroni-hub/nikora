@@ -3,16 +3,21 @@
 // Nama dan posisi semuanya dari data; hanya warna merek dan bentuk model yang buatan.
 
 // kind: bentuk model di nusantara-pois.js. collider: bentuk tabrakan lokal (sumbu dunia, tanpa putaran).
+// Kategori toko (lihat STOREFRONTS di nusantara-storefronts-data.js) digambar sebagai papan toko di dinding bangunan, bukan tiang:
+// tabrakannya ikut bangunan peta (atau toko berdiri sendiri di nusantara-storefronts.js), jadi collider = null di sini.
 export const CATEGORIES = {
-  alfamart: { label: 'Alfamart', kind: 'pin', color: 0xe30613, collider: { type: 'circle', r: 0.3 } },
-  indomaret: { label: 'Indomaret', kind: 'pin', color: 0x0b4ea2, collider: { type: 'circle', r: 0.3 } },
-  alfamidi: { label: 'Alfamidi', kind: 'pin', color: 0xf4b400, collider: { type: 'circle', r: 0.3 } },
-  minimarket: { label: 'Minimarket', kind: 'pin', color: 0x2e9e5b, collider: { type: 'circle', r: 0.3 } },
-  supermarket: { label: 'Supermarket', kind: 'pin', color: 0x8e44ad, collider: { type: 'circle', r: 0.3 } },
-  apotek: { label: 'Apotek', kind: 'pin', color: 0x1fa35c, collider: { type: 'circle', r: 0.3 } },
-  bank: { label: 'Bank', kind: 'pin', color: 0x1b4f9c, collider: { type: 'circle', r: 0.3 } },
+  alfamart: { label: 'Alfamart', kind: 'pin', color: 0xe30613, collider: null },
+  indomaret: { label: 'Indomaret', kind: 'pin', color: 0x0b4ea2, collider: null },
+  alfamidi: { label: 'Alfamidi', kind: 'pin', color: 0xf4b400, collider: null },
+  minimarket: { label: 'Minimarket', kind: 'pin', color: 0x2e9e5b, collider: null },
+  supermarket: { label: 'Supermarket', kind: 'pin', color: 0x8e44ad, collider: null },
+  apotek: { label: 'Apotek', kind: 'pin', color: 0x1fa35c, collider: null },
+  bank: { label: 'Bank', kind: 'pin', color: 0x1b4f9c, collider: null },
   atm: { label: 'ATM', kind: 'pin', color: 0x0f7ea8, collider: { type: 'circle', r: 0.3 } },
-  makan: { label: 'Makanan cepat saji', kind: 'pin', color: 0xf08a00, collider: { type: 'circle', r: 0.3 } },
+  makan: { label: 'Makanan cepat saji', kind: 'pin', color: 0xf08a00, collider: null },
+  bangunan: { label: 'Toko bangunan', kind: 'pin', color: 0xe8841a, collider: null },
+  kafe: { label: 'Kafe', kind: 'pin', color: 0x6f4e37, collider: null },
+  restoran: { label: 'Restoran', kind: 'pin', color: 0xb23a2e, collider: null },
   rs: { label: 'Rumah sakit', kind: 'pin', color: 0xd91f4c, collider: { type: 'circle', r: 0.3 } },
   pasar: { label: 'Pasar', kind: 'pin', color: 0x8b5a2b, collider: { type: 'circle', r: 0.3 } },
   mall: { label: 'Mal', kind: 'pin', color: 0x6c5ce7, collider: { type: 'circle', r: 0.3 } },
@@ -45,6 +50,7 @@ export function computePoiPoses(pois, latLonToWorld) {
 
 export function hitsPoiCollider(pose, px, pz, radius = 0) {
   const c = CATEGORIES[pose.poi.cat].collider;
+  if (!c) return false;
   const dx = px - pose.x;
   const dz = pz - pose.z;
   if (c.type === 'circle') {
