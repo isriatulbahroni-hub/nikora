@@ -13,6 +13,13 @@ export const QUALITY_PROFILES = Object.freeze({
 });
 const RENDER_DISTANCE_BY_TIER = [5, 4, 3, 2];
 
+export function profileFromSearch(search, fallback = 'WEB') {
+  const requested = new URLSearchParams(search).get('profil')?.toUpperCase();
+  return requested && Object.prototype.hasOwnProperty.call(QUALITY_PROFILES, requested)
+    ? requested
+    : fallback;
+}
+
 export function settingsFor(tier, deviceRatio, cap) {
   const base = Math.min(deviceRatio || 1, cap);
   const ratio = [base, Math.min(base, 1.25), Math.min(base, 1), Math.min(base, 0.75)][tier];
