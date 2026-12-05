@@ -402,7 +402,7 @@ export function createStreetscape(geo, initialTier = 3) {
     if (!data.positions.length && !data.lampRoads.length) return;
     const group = new THREE.Group();
     group.name = 'nusantara-streetscape-estimated';
-    const entry = { tile, group, data, unitsPerMeter, surfaceGeometry: null, lampMesh: null };
+    const entry = { tile, group, data, unitsPerMeter, surfaceGeometry: null, surfaceMesh: null, lampMesh: null };
     if (data.positions.length) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(data.positions, 3));
@@ -411,8 +411,10 @@ export function createStreetscape(geo, initialTier = 3) {
       const surface = new THREE.Mesh(geometry, surfaceMaterial);
       surface.name = 'nusantara-sidewalk-curb-crosswalk-estimated';
       surface.renderOrder = 2;
+      surface.visible = tier < 3;
       surface.castShadow = false;
       surface.receiveShadow = false;
+      entry.surfaceMesh = surface;
       group.add(surface);
       // Data mentah (larik angka JS) tidak dipakai lagi setelah masuk ke GPU: lepaskan supaya memori HP tidak menumpuk.
       data.positions = [];
@@ -436,7 +438,10 @@ export function createStreetscape(geo, initialTier = 3) {
       const next = Math.max(0, Math.min(3, nextTier | 0));
       if (tier === next) return;
       tier = next;
-      for (const entry of tiles.values()) updateLamps(entry);
+      for (const entry of tiles.values()) {
+        if (entry.surfaceMesh) entry.surfaceMesh.visible = tier < 3;
+        updateLamps(entry);
+      }
     },
     dispose() {
       geo.removeEventListener('tileload', onTileLoad);

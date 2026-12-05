@@ -78,8 +78,12 @@ test('tile overlays update lamp density by tier and are removed on unload', () =
 
   listeners.get('tileload')({ tile });
   const group = tile.object3D.children[0];
+  const surface = group.children.find((child) => child.name === 'nusantara-sidewalk-curb-crosswalk-estimated');
+  assert.ok(surface);
+  assert.equal(surface.visible, false, 'LOW hides estimated overlays so they cannot cover the asphalt');
   const lowCount = group.children.find((child) => child.isInstancedMesh).count;
   streetscape.setTier(1);
+  assert.equal(surface.visible, true);
   const highCount = group.children.find((child) => child.isInstancedMesh).count;
   assert.ok(highCount > lowCount);
 

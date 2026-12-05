@@ -22,7 +22,9 @@ export function profileFromSearch(search, fallback = 'WEB') {
 
 export function settingsFor(tier, deviceRatio, cap) {
   const base = Math.min(deviceRatio || 1, cap);
-  const ratio = [base, Math.min(base, 1.25), Math.min(base, 1), Math.min(base, 0.75)][tier];
+  const device = deviceRatio || 1;
+  const lowestRatio = device >= 1 ? 1 : device;
+  const ratio = [base, Math.min(base, 1.25), Math.min(base, 1), lowestRatio][tier];
   return { tier, ratio, shadows: tier < 3 };
 }
 
