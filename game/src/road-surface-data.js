@@ -1,6 +1,6 @@
 // Data murni (tanpa THREE/kanvas) untuk tekstur aspal realistis: retakan, tambalan, noda oli, dan butiran kerikil.
 // Semua koordinat 0..1 pada satu ubin yang bisa disambung (tileable); deterministik lewat seed supaya tes stabil.
-export const ASPHALT_TILE_M = 8; // satu ulangan tekstur = 8 m di dunia (dipetakan lewat koordinat dunia, bukan UV kotak)
+export const ASPHALT_TILE_M = 16; // satu ulangan tekstur = 16 m di dunia (dipetakan lewat koordinat dunia, bukan UV kotak)
 export const ASPHALT_TEX_SIZE = 512;
 
 function mulberry32(seed) {
@@ -18,26 +18,26 @@ function mulberry32(seed) {
 export function asphaltDetail(seed = 2027) {
   const r = mulberry32(seed);
   const cracks = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 4; i++) {
     let x = r();
     let y = r();
     let ang = r() * Math.PI * 2;
     const pts = [[x, y]];
-    const steps = 6 + Math.floor(r() * 7);
+    const steps = 4 + Math.floor(r() * 5);
     for (let k = 0; k < steps; k++) {
-      ang += (r() - 0.5) * 1.1; // berkelok
-      const len = 0.02 + r() * 0.035;
+      ang += (r() - 0.5) * 0.9;
+      const len = 0.008 + r() * 0.018;
       x += Math.cos(ang) * len;
       y += Math.sin(ang) * len;
       pts.push([x, y]);
     }
-    cracks.push(Object.freeze({ pts, width: 0.6 + r() * 1.2 })); // lebar dalam piksel kanvas
+    cracks.push(Object.freeze({ pts, width: 0.45 + r() * 0.65 })); // lebar dalam piksel kanvas
   }
   const patches = [];
-  for (let i = 0; i < 5; i++) patches.push(Object.freeze({ x: r(), y: r(), w: 0.06 + r() * 0.12, h: 0.05 + r() * 0.1, shade: (r() - 0.5) * 0.16 }));
+  for (let i = 0; i < 3; i++) patches.push(Object.freeze({ x: r(), y: r(), w: 0.02 + r() * 0.05, h: 0.02 + r() * 0.05, shade: (r() - 0.5) * 0.06 }));
   const stains = [];
-  for (let i = 0; i < 6; i++) stains.push(Object.freeze({ x: r(), y: r(), rx: 0.02 + r() * 0.04, ry: 0.015 + r() * 0.03, alpha: 0.18 + r() * 0.22 }));
-  return Object.freeze({ cracks: Object.freeze(cracks), patches: Object.freeze(patches), stains: Object.freeze(stains), grains: 9000 });
+  for (let i = 0; i < 3; i++) stains.push(Object.freeze({ x: r(), y: r(), rx: 0.008 + r() * 0.012, ry: 0.008 + r() * 0.012, alpha: 0.06 + r() * 0.08 }));
+  return Object.freeze({ cracks: Object.freeze(cracks), patches: Object.freeze(patches), stains: Object.freeze(stains), grains: 1800 });
 }
 
 /** Potongan GLSL: ubah UV peta (warna, kekasaran, bump) menjadi koordinat dunia XZ / ubin, supaya aspal tidak melar di kotak jalan yang panjang. */

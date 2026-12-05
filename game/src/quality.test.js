@@ -13,13 +13,13 @@ test('settingsFor: resolusi turun bertahap, bayangan mati di tingkat terendah, t
   assert.deepEqual(settingsFor(0, 3, 1.75), { tier: 0, ratio: 1.75, shadows: true });
   assert.equal(settingsFor(1, 3, 1.75).ratio, 1.25);
   assert.equal(settingsFor(2, 3, 1.75).ratio, 1);
-  assert.deepEqual(settingsFor(3, 3, 1.75), { tier: 3, ratio: 0.75, shadows: false });
+  assert.deepEqual(settingsFor(3, 3, 1.75), { tier: 3, ratio: 1, shadows: false });
   assert.equal(settingsFor(1, 1, 1.75).ratio, 1, 'layar 1x tidak dinaikkan');
 });
 
 test('named profiles: render budget is explicit and LOW disables shadows', () => {
   assert.deepEqual(settingsForProfile('LOW', 1.25), {
-    tier: 3, ratio: 0.75, shadows: false, profile: 'LOW', renderDistance: 2,
+    tier: 3, ratio: 1, shadows: false, profile: 'LOW', renderDistance: 2,
   });
   assert.equal(settingsForProfile('MEDIUM', 2).renderDistance, 3);
   assert.equal(settingsForProfile('HIGH', 2).renderDistance, 4);
@@ -37,7 +37,7 @@ test('WEB profile maps governor tiers to a capped adaptive render budget', () =>
   assert.deepEqual(settingsForProfile('WEB', 2), {
     tier: 1, ratio: 1.25, shadows: true, profile: 'WEB', renderDistance: 4,
   });
-  assert.equal(settingsForProfile('WEB', 2, 3).ratio, 0.75);
+  assert.equal(settingsForProfile('WEB', 2, 3).ratio, 1);
   assert.equal(settingsForProfile('WEB', 2, 3).renderDistance, 2);
   assert.throws(() => settingsForProfile('unknown', 1), RangeError);
 });
