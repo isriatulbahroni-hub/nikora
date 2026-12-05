@@ -31,13 +31,13 @@ export function asphaltCanvases(size = ASPHALT_TEX_SIZE, seed = 2027) {
   gb.fillStyle = '#808080';
   gb.fillRect(0, 0, size, size);
 
-  // tambalan aspal baru/lama: persegi panjang sedikit lebih gelap atau lebih terang
+  // tambalan kecil berkontras rendah agar tidak tampak sebagai bercak besar dari jauh
   for (const p of d.patches) {
     wrapDraw(size, (ox, oy) => {
       const v = Math.round(255 * (0.29 + p.shade));
       gc.fillStyle = `rgb(${v},${v},${v + 4})`;
       gc.fillRect(p.x * size + ox, p.y * size + oy, p.w * size, p.h * size);
-      gb.fillStyle = 'rgba(120,120,120,0.35)';
+      gb.fillStyle = 'rgba(120,120,120,0.12)';
       gb.fillRect(p.x * size + ox, p.y * size + oy, p.w * size, p.h * size);
     });
   }
@@ -48,10 +48,10 @@ export function asphaltCanvases(size = ASPHALT_TEX_SIZE, seed = 2027) {
     const x = rnd() * size;
     const y = rnd() * size;
     const l = rnd();
-    const v = Math.round(60 + l * 70);
-    gc.fillStyle = `rgba(${v},${v},${v + 3},0.55)`;
+    const v = Math.round(62 + l * 42);
+    gc.fillStyle = `rgba(${v},${v},${v + 3},0.22)`;
     gc.fillRect(x, y, 1 + (l > 0.9 ? 1 : 0), 1 + (l > 0.9 ? 1 : 0));
-    gb.fillStyle = `rgba(${l > 0.5 ? 255 : 0},${l > 0.5 ? 255 : 0},${l > 0.5 ? 255 : 0},0.25)`;
+    gb.fillStyle = `rgba(${l > 0.5 ? 255 : 0},${l > 0.5 ? 255 : 0},${l > 0.5 ? 255 : 0},0.08)`;
     gb.fillRect(x, y, 1, 1);
   }
   // noda oli: elips gelap, lebih licin
@@ -61,7 +61,7 @@ export function asphaltCanvases(size = ASPHALT_TEX_SIZE, seed = 2027) {
       gc.beginPath();
       gc.ellipse(t.x * size + ox, t.y * size + oy, t.rx * size, t.ry * size, 0, 0, Math.PI * 2);
       gc.fill();
-      gr.fillStyle = `rgba(0,120,0,${Math.min(1, t.alpha * 3)})`;
+      gr.fillStyle = `rgba(0,120,0,${Math.min(1, t.alpha * 2)})`;
       gr.beginPath();
       gr.ellipse(t.x * size + ox, t.y * size + oy, t.rx * size, t.ry * size, 0, 0, Math.PI * 2);
       gr.fill();
@@ -70,7 +70,7 @@ export function asphaltCanvases(size = ASPHALT_TEX_SIZE, seed = 2027) {
   // retakan: garis gelap berkelok, lebih kasar, dan cekung di bump
   for (const c of d.cracks) {
     wrapDraw(size, (ox, oy) => {
-      for (const [g, style, w] of [[gc, '#101114', c.width], [gr, 'rgb(0,255,0)', c.width + 1], [gb, '#000000', c.width + 0.8]]) {
+      for (const [g, style, w] of [[gc, 'rgba(16,17,20,0.55)', c.width], [gr, 'rgb(0,255,0)', c.width + 1], [gb, '#000000', c.width + 0.8]]) {
         g.strokeStyle = style;
         g.lineWidth = w;
         g.lineJoin = 'round';
